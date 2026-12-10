@@ -1258,17 +1258,23 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
           return { role: 'commish', side: -1, meta: meta };
         }
 
-        if (!key || who === undefined || who === '') {
-          // No key in the link. If this device has opened this matchup before,
-          // spend the key it kept, so a finalist coming back to a tab he already
-          // used is editable again without hunting for the original email.
-          var kept = owner ? null : recallClaim(mid);
-          if (!kept) {
+        if (!key) {
+          // No key in the link. A link that still names a side is a return visit:
+          // spend the key this device kept, so a finalist coming back to a tab he
+          // already used is editable again without hunting out the original email.
+          //
+          // A link naming no side is the league's read-only link, and must stay
+          // read-only even on a device that holds a claim. That is why the side is
+          // kept in the address bar after claiming while the key is stripped: it
+          // keeps the two links distinguishable.
+          var want = (who === '0' || who === '1' || who === 'owner') ? who : '';
+          var kept = (!owner && want) ? recallClaim(mid) : null;
+          if (!kept || kept.who !== want) {
             S.role = owner ? 'commish' : 'view';
             S.side = -1;
             return { role: S.role, side: S.side, meta: meta };
           }
-          who = kept.who; key = kept.key;
+          who = want; key = kept.key;
         }
 
         return fb.fs.setDoc(cDoc(fb, mid, who), { uid: S.uid, key: key, at: Date.now() })
@@ -3133,8 +3139,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function syncJoin(h) {
     var S = window.FFSYNC;
     return S.open(h.mid, h.who, h.key).then(function (r) {
-      // Strip the secret out of the address bar so a screenshot cannot leak it.
-      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + h.mid); } catch (e) {}
+      // Strip the secret out of the address bar so a screenshot cannot leak it,
+      // but keep which side this is: that is what tells a return visit apart from
+      // the league's read-only link.
+      var tail = (r.role === 'team' && r.side >= 0) ? '&w=' + r.side : (r.role === 'commish' && h.who === 'owner' ? '&w=owner' : '');
+      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + h.mid + tail); } catch (e) {}
       MODE = r.role;
       MY_SIDE = r.side >= 0 ? r.side : 0;
       SYNCON = true;
