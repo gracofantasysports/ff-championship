@@ -134,8 +134,14 @@ details.tempslot .spine .ps{font-size:11px;letter-spacing:.08em;color:var(--ambe
 textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 
 .foot{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 18px;justify-content:space-between;align-items:center}
-.key{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px}
-.keyt{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--k50);margin-right:4px}
+.key{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.keyt{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--k50);margin-right:2px}
+/* Each state reads downward: what it is, then what it looks like. */
+.keyi{display:flex;flex-direction:column;align-items:center;gap:3px}
+.keyi small{font-size:10.5px;font-weight:700;letter-spacing:.03em;line-height:1}
+.keyi--proj small{color:var(--blue)}
+.keyi--live small{color:#4e8a12}
+.keyi--final small{color:var(--blue)}
 .status{font-size:12.5px;color:var(--k50)}
 
 /* swap picker and other sheets */
@@ -154,6 +160,11 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 .oname small{display:block;font-weight:300;font-size:12px;color:var(--k50);margin-top:2px}
 .opt--gap .oname small{color:var(--amber);font-weight:700}
 .opts{font-size:16px;font-variant-numeric:tabular-nums;font-weight:800}
+/* Section labels inside the swap picker. These had no rule at all, so they
+   rendered unstyled and flush to the panel edge. */
+.ohead{padding:9px 16px 7px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+ color:var(--k50);background:#f6f8fa;border-bottom:1px solid #eef1f5}
+.ohead + .opt{border-top:0}
 .onone{padding:18px 16px;font-size:13px;color:var(--k50)}
 .pane{padding:14px 16px;overflow:auto}
 .sfoot{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid #e6eaef;flex-wrap:wrap}
@@ -276,12 +287,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   <div class="foot" id="foot">
     <span class="key"><b class="keyt">Legend</b>
-      <span class="pill pill--proj num">12.40</span>Projected
-      <span class="pill pill--live num">8.60</span>In Progress
-      <span class="pill pill--final num">21.92</span>Final</span>
+      <span class="keyi keyi--proj"><small>Projected</small><span class="pill pill--proj num">12.40</span></span>
+      <span class="keyi keyi--live"><small>In Progress</small><span class="pill pill--live num">8.60</span></span>
+      <span class="keyi keyi--final"><small>Final</small><span class="pill pill--final num">21.92</span></span></span>
     <span class="status" id="status" aria-live="polite"></span>
   </div>
-  <p class="help help--foot">Stats come from ESPN's public game feed and refresh every 30 seconds while a game is live. The NFL sometimes corrects stats a few days later, so refresh once more before calling it final. Bench points are shown for reference and are not in the totals.</p>
+  <p class="help help--foot">Stats come from ESPN's public game feed and refresh themselves every 30 seconds while a game is live. The NFL sometimes corrects stats a few days later, so reload this page before calling it final — every load pulls finished games again. Bench points are shown for reference and are not in the totals.</p>
 </div>
 
 <dialog id="dlgSetup" aria-labelledby="ttlSetup">
@@ -2231,7 +2242,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<option value="afc">AFC finalist</option>' +
         '<option value="nfc">NFC finalist</option>' +
         '<option value="view">League view</option></select>' +
-        '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+        '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
         '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
         '<button class="btn" id="btnShare" data-act="share">Share links</button></span>';
@@ -2239,12 +2250,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
         '<span class="sub">You can move your own players until each game kicks off</span>' +
-        '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+        '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
-        '<button class="btn" id="btnShare" data-act="share">' + (SYNCON ? 'My lineup' : 'Lock in my lineup') + '</button></span>';
+        (SYNCON ? '' : '<button class="btn" id="btnShare" data-act="share">Lock in my lineup</button>') + '</span>';
     }
     return '<span class="who2">League view</span><span class="sub">Read-only — shared by the commissioner</span>' +
-      '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+      '<span class="sp">' +
       '<button class="btn btn--ghost" data-act="rules">Scoring</button></span>';
   }
 
@@ -2473,7 +2484,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         (SYNCON
           ? 'Nothing to send \u2014 every change is saved for the commissioner as you make it.'
           : 'When you are done, choose <strong>Lock in my lineup</strong> and send the code to your commissioner.') + '</p>' +
-        (feed.updatedAt ? '' : '<p>Kickoff times have not loaded yet, so nothing is locked. Refresh before making changes on game day.</p>') + '</div>';
+        (feed.updatedAt ? '' : '<p>Kickoff times have not loaded yet, so nothing is locked. Reload the page before making changes on game day.</p>') + '</div>';
     }
     if (typed && (typed[0] || typed[1]) && MODE === 'commish') {
       notice += '<div class="notice"><p>Some stats on this card were typed in by hand. ' +
@@ -2483,7 +2494,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     }
     if (feed.errors.length) {
       notice += '<div class="notice"><p><strong>Some stats could not be loaded.</strong> ' + h(feed.errors.join('; ')) + '.</p>' +
-        '<p>If this keeps happening, the network you are on may be blocking espn.com. You can still type any stat in by hand.</p></div>';
+        '<p>It will try again shortly on its own. If this keeps happening, reload the page \u2014 and if it still fails, ' +
+        'the network you are on may be blocking espn.com. You can still type any stat in by hand.</p></div>';
     }
     if (feed.projError && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
       notice += '<div class="notice"><p><strong>Projections could not be loaded</strong> (' + h(feed.projError) + '). Scores are not affected; players whose games have not started show 0.00.</p></div>';
@@ -2752,7 +2764,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (SYNCLINKS) {
       out += '<p class="help">Published. <strong>These are shown once.</strong> Send each finalist his own line \u2014 ' +
         'the link if his mail client behaves, the code if it does not. Keep the commissioner line to yourself: ' +
-        'whoever opens it becomes the commissioner.</p>';
+        'whoever opens it becomes the commissioner.</p>' +
+        '<p class="help">The league link can go out straight away, before anyone has set a lineup. It is live: ' +
+        'it shows whatever the lineups are at the moment someone opens it, and updates itself while they watch.</p>';
       [['side0', sideLabel(0) + ' \u2014 AFC'], ['side1', sideLabel(1) + ' \u2014 NFC'],
        ['league', 'The league (read-only)'], ['owner', 'You \u2014 keep private']].forEach(function (r) {
         var k = r[0], lk = SYNCLINKS.links[k], cd = SYNCLINKS.codes[k];
@@ -3206,7 +3220,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   build();
   syncBoot()
     .then(function () { return learnSeason(); })
-    .then(function () { save(); update(); return refresh(false); });
+    // A full pull on every load, finished games included: the NFL corrects stats
+    // days later. The timers that run afterwards leave finished games alone, so a
+    // card left open all weekend is not re-fetching settled box scores.
+    .then(function () { save(); update(); return refresh(true); });
 })();
 
 </script>
