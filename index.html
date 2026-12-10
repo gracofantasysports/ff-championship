@@ -2448,10 +2448,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         ' sees.</strong> Nothing you do here is saved, and your own card is untouched. ' +
         '<button class="btn btn--ghost" data-act="endPreview">Back to commissioner</button></p></div>';
     }
-    // Only meaningful on a card running as a file. Once the page is backed by the
-    // league database, a lineup arrives through its own link and joining is done
-    // from Share, so this doorway is just clutter.
-    var blankCard = MODE === 'commish' && !SYNCON && !state.sides.some(function (side) {
+    // Only meaningful on a card running as a file. On the hosted page a lineup
+    // arrives through its own link, and joining by code is done from Share, so
+    // this doorway is clutter whether or not a matchup is open yet.
+    var hosted = !!(window.FFSYNC && window.FFSYNC.configured());
+    var blankCard = MODE === 'commish' && !hosted && !state.sides.some(function (side) {
       return side.starters.concat(side.bench).some(function (x) { return x.name || x.team; });
     });
     if (blankCard) {
