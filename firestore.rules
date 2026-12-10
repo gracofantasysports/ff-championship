@@ -1,0 +1,153 @@
+rules_version = '2';
+
+// Fantasy championship calculator — Firestore security rules.
+//
+// Data shape
+//   /matchups/{mid}                 season, week, status, ownerUid, scoring rules
+//   /matchups/{mid}/sides/{0|1}     one finalist's lineup
+//   /matchups/{mid}/feed/live       scores relayed by the commissioner's browser
+//   /matchups/{mid}/private/keys    the secret keys. No client may read this.
+//   /matchups/{mid}/claims/{who}    who holds each side. No client may read this.
+//
+// Identity
+//   Everyone signs in anonymously, so every browser has a uid. Nobody types a password.
+//
+//   The browser that creates the matchup records itself as ownerUid — the commissioner.
+//   Each finalist's link carries a secret key. Spending that key once writes a claim
+//   binding his uid to his side; from then on only that browser may edit that side.
+//
+//   The key is never stored anywhere a client can read. It is written into /claims,
+//   which is closed to every client — but get() inside these rules is not subject to
+//   them, so the rules can check it while nobody else can see it.
+//
+// What this actually guarantees
+//   A finalist cannot touch his opponent's lineup, the week, the scoring rules, the
+//   relayed scores, or who owns the matchup — not by using the app, and not by
+//   calling Firestore directly from a console. That is enforced here, on Google's
+//   side, not in the page.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function matchup(mid) {
+      return get(/databases/$(database)/documents/matchups/$(mid)).data;
+    }
+
+    // Reading a document that may not exist throws, which denies the request.
+    // Check first and fall back to a uid nobody has.
+    function claimedUid(mid, who) {
+      return exists(/databases/$(database)/documents/matchups/$(mid)/claims/$(who))
+        ? get(/databases/$(database)/documents/matchups/$(mid)/claims/$(who)).data.uid
+        : '-';
+    }
+
+    function keyFor(mid, who) {
+      return get(/databases/$(database)/documents/matchups/$(mid)/private/keys).data['k_' + who];
+    }
+
+    // The commissioner is the recorded owner, or whoever has since spent the
+    // owner key to take the role over from a new browser.
+    function isOwner(mid) {
+      return signedIn()
+        && (request.auth.uid == matchup(mid).ownerUid || claimedUid(mid, 'owner') == request.auth.uid);
+    }
+
+    function matchupOpen(mid) {
+      return matchup(mid).status == 'open';
+    }
+
+    // The only fields a lineup document may contain. Anything else is refused, so a
+    // finalist cannot smuggle in an ownerUid, a scoring override, or a stray field.
+    function sideFieldsOk() {
+      return request.resource.data.keys().hasOnly(
+        ['manager', 'starters', 'bench', 'log', 'claimedBy', 'claimedAt', 'updatedAt']
+      );
+    }
+
+    // What a finalist may change about his own side: the players, and nothing else.
+    // He cannot rename himself, release his claim, or pass it to another browser.
+    function finalistEditOk(mid, side) {
+      return sideFieldsOk()
+        && request.resource.data.manager == resource.data.manager
+        && request.resource.data.claimedBy == request.auth.uid;
+    }
+
+    match /matchups/{mid} {
+      // Anyone with the link reads the matchup. Lineups are not secret from the
+      // league — they are only protected from being changed.
+      allow get: if true;
+      // But the collection cannot be listed, so nobody can go fishing for other
+      // people's matchups.
+      allow list: if false;
+
+      // The first writer becomes the owner and must name themselves as such.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+
+      // Only the commissioner changes the week, the scoring, or the status. He can
+      // hand ownership to a browser that has spent the owner key, and to no other.
+      allow update: if isOwner(mid)
+        && (request.resource.data.ownerUid == resource.data.ownerUid
+            || request.resource.data.ownerUid == claimedUid(mid, 'owner'));
+
+      allow delete: if isOwner(mid);
+
+      match /sides/{side} {
+        allow get: if true;
+        allow list: if true;
+
+        // The commissioner lays both lineups down when he sets the matchup up.
+        allow create: if isOwner(mid);
+
+        allow update: if
+          isOwner(mid)
+          || (signedIn()
+              && claimedUid(mid, side) == request.auth.uid
+              && matchupOpen(mid)
+              && finalistEditOk(mid, side));
+
+        allow delete: if isOwner(mid);
+      }
+
+      match /feed/{docId} {
+        // Everyone reads the relayed scores. Only the commissioner publishes them.
+        allow get: if true;
+        allow list: if true;
+        allow write: if isOwner(mid);
+      }
+
+      match /claims/{who} {
+        // Closed to every client. Spending the matching key writes the claim;
+        // the rules read the key, nobody else can.
+        allow read: if false;
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.key == keyFor(mid, who);
+
+        // Re-spending the key moves the claim to a new browser — how the
+        // commissioner recovers after clearing his browser, and how a finalist
+        // switches from his laptop to his phone.
+        allow update: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.key == keyFor(mid, who);
+
+        // The commissioner can clear a claim if the wrong person opened a link.
+        allow delete: if isOwner(mid);
+      }
+
+      match /private/{docId} {
+        // The keys themselves. Written once at setup, never readable again.
+        allow read: if false;
+        allow create: if signedIn() && request.auth.uid == matchup(mid).ownerUid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,3101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0033ab">
+<title>Championship Score Card</title>
+<!--SEED-->
+<style>
+@font-face{font-family:'GracoCond';src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--blue:#0033ab;--lblue:#00a7d0;--green:#76bd23;--k50:#7f7f7f;--k30:#bfbfbf;--afc:#00a7d0;--nfc:#0033ab;--amber:#b07c00}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#f4f6f9;color:#111;font-family:'GracoCond','Roboto Condensed','Arial Narrow','Segoe UI',sans-serif;font-weight:300;-webkit-font-smoothing:antialiased}
+button,select,summary,input,textarea{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+:focus-visible{outline:2px solid var(--lblue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.01em}
+.logo svg{display:block;height:100%;width:auto}
+.conf{display:inline-flex;align-items:center;justify-content:center;width:44px;height:38px;flex:0 0 44px;
+ clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);color:#fff;font-weight:800;font-size:14px;line-height:1}
+.conf--afc{background:var(--afc)}.conf--nfc{background:var(--nfc)}
+
+.band{background:var(--blue);color:#fff}
+.band .in{max-width:1140px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.band .logo{height:18px}
+.band .wk{margin-left:auto;font-weight:700;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.82)}
+.band .tag{font-weight:800;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;background:rgba(255,255,255,.16);padding:4px 10px}
+
+.wrap{max-width:1140px;margin:0 auto;padding:0 20px 60px}
+
+/* headline */
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;background:#fff;padding:18px 20px;border-bottom:3px solid var(--blue)}
+.sc{display:flex;align-items:center;gap:12px;min-width:0}
+.sc--b{flex-direction:row-reverse;text-align:right}
+.sc .nm{font-weight:700;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .nm small{display:block;font-size:10.5px;letter-spacing:.14em;font-weight:800;color:var(--k50)}
+.tot2{display:flex;flex-direction:column;align-items:center;gap:3px}
+.sc .n{font-size:40px;line-height:1;color:#111}
+.proj{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--k50);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mid{text-align:center;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--k50);line-height:1.7}
+
+/* mode bar */
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-bottom:1px solid #e6eaef;padding:10px 16px;font-size:13px}
+.bar--afc{border-left:3px solid var(--afc)}
+.bar--nfc{border-left:3px solid var(--nfc)}
+.bar .who2{font-weight:700}
+.bar .sub{color:var(--k50);font-size:12.5px}
+.bar .off{color:var(--amber);font-weight:700}
+.bar select{border:1px solid #cdd5df;background:#fff;padding:4px 8px;font-weight:700}
+.bar .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;background:var(--blue);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.04em;padding:7px 13px}
+.btn--ghost,.btn--main{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.btn--main{background:var(--blue);color:#fff}
+.btn[disabled]{opacity:.5}
+a.btn{display:inline-block;text-decoration:none}
+.livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}
+
+/* ladder */
+.ladder{margin-top:14px;border-left:3px solid var(--afc);border-right:3px solid var(--nfc)}
+details.slot{background:#fff;border-bottom:1px solid #e6eaef}
+details.slot:first-child{border-top:1px solid #e6eaef}
+summary.sl{display:grid;grid-template-columns:1fr 94px 1fr;align-items:stretch;gap:0}
+summary.sl:hover{background:#f7faff}
+.p{display:flex;align-items:center;gap:16px;padding:11px 18px;min-width:0;flex:1}
+.p--l{justify-content:space-between;text-align:right}
+.p--r{justify-content:space-between}
+.p.blank{visibility:hidden}
+.pw{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.p--r .pw{flex-direction:row-reverse}
+.who{min-width:0}
+.n2{display:block;font-weight:700;font-size:16px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m2{display:block;font-size:12px;color:var(--k50);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p.empty .n2{color:var(--k30);font-weight:300;font-style:italic}
+.p.empty .m2.need{color:var(--amber);font-weight:700}
+.mis{color:var(--amber);font-weight:700;margin-left:6px}
+.bpos{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--k50);border:1px solid #dfe5ec;padding:2px 5px}
+.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
+
+.pill{display:inline-block;min-width:64px;text-align:center;padding:5px 9px;font-size:17px;background:#eef1f5;color:#111}
+.pill--proj{background:#fff;box-shadow:inset 0 0 0 1px var(--k30);color:var(--blue);font-style:italic}
+.pill--live{background:var(--green);color:#000}
+.pill--final{background:var(--blue);color:#fff}
+.pill--none{background:#f4f6f9;color:var(--k30)}
+
+.spine{display:flex;align-items:center;justify-content:center;background:#f1f4f8;border-left:1px solid #e6eaef;border-right:1px solid #e6eaef}
+.spine .ps{font-size:18px;font-weight:800;letter-spacing:.02em;color:#111;line-height:1}
+.spine .ps.sm{font-size:15px}
+details.tempslot{background:#fffdf6}
+details.tempslot .spine .ps{font-size:11px;letter-spacing:.08em;color:var(--amber)}
+
+.swap,.lock{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px}
+.swap{border:1px solid #cdd5df;background:#fff;color:var(--blue)}
+.swap:hover{border-color:var(--blue);background:#f2f6ff}
+.lock{color:var(--k50)}
+
+/* stat sheet behind a row */
+.slotdetail{display:grid;grid-template-columns:1fr 94px 1fr;background:#fbfcfd;border-top:1px dashed #dde3ea}
+.slotdetail>div{min-width:0;padding:4px 18px 16px}
+.slotdetail .spinefill{background:#f1f4f8;border-left:1px solid #e6eaef;border-right:1px solid #e6eaef;padding:0}
+.sdh{display:none;font-weight:800;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--k50);margin:8px 0 5px}
+.statgrid{display:grid;grid-template-columns:1fr auto auto;gap:0 16px;font-size:13.5px;font-weight:300;align-items:center}
+.statgrid .hd{font-weight:800;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--k50);padding-bottom:4px;border-bottom:1px solid #e6eaef;margin-bottom:4px}
+.statgrid .gh{font-weight:800;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--blue);padding:9px 0 2px}
+.statgrid .sv{font-variant-numeric:tabular-nums;text-align:right}
+.statgrid .sp{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.statgrid .z{color:var(--k30)}
+.statgrid .tot{border-top:1px solid #e6eaef;margin-top:4px;padding-top:4px;font-weight:800}
+.statgrid input{width:58px;text-align:right;border:1px solid #dfe5ec;background:#fff;padding:2px 5px;font-size:13px;font-variant-numeric:tabular-nums}
+.statgrid input.is-typed{background:#fce4d6;border-color:#e0a800}
+.statgrid .is-proj{color:var(--blue);font-style:italic}
+.note{font-size:12.5px;color:var(--k50)}
+
+/* bench */
+.benchwrap{margin-top:22px;background:#fff;border:1px solid #e6eaef}
+.benchwrap>summary{font-weight:800;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--k50);padding:11px 16px;display:flex;align-items:center;gap:10px}
+.benchwrap>summary::after{content:'\25bc';font-size:8px;margin-left:auto}
+.benchwrap[open]>summary::after{content:'\25b2'}
+.benchwrap .ladder{margin-top:0;border-left:0;border-right:0;border-top:1px solid #e6eaef}
+.benchwrap details.slot:first-child{border-top:0}
+
+/* notices, warnings, notes */
+.warn{margin-top:14px;background:#fff6e5;border-left:3px solid #e0a800;padding:9px 14px;font-size:13px;font-weight:700}
+.notice{background:#fff;border-left:3px solid var(--lblue);padding:10px 14px;margin-top:12px;font-size:13.5px}
+.notice p{margin:4px 0}
+.notice--help{border-left-color:var(--green)}
+.notice--preview{border-left-color:var(--amber);background:#fff6e5}
+.notice--preview .btn{margin-left:6px}
+.notes{list-style:none;margin:14px 0 0;padding:0;font-size:13px}
+.notes li{background:#fff6e5;border-left:3px solid #e0a800;padding:7px 12px;margin-bottom:4px}
+.notes li.plain{background:#fff;border-left-color:var(--k30);color:var(--k50)}
+.help{font-size:12.5px;color:var(--k50)}
+.help--foot{margin-top:14px;line-height:1.5}
+textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
+
+.foot{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 18px;justify-content:space-between;align-items:center}
+.key{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.keyt{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--k50);margin-right:4px}
+.status{font-size:12.5px;color:var(--k50)}
+
+/* swap picker and other sheets */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.sheet{background:#fff;width:100%;max-width:520px;max-height:82vh;display:flex;flex-direction:column}
+.sheet--wide{max-width:900px}
+.shead{background:var(--blue);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:15px}
+.shead .x{margin-left:auto;background:transparent;border:0;color:#fff;font-size:22px;line-height:1;padding:0 2px}
+.ssub{padding:10px 16px;font-size:13px;color:var(--k50);border-bottom:1px solid #e6eaef}
+.slist{overflow:auto}
+.opt{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;width:100%;
+ background:#fff;border:0;border-bottom:1px solid #eef1f5;padding:11px 16px;text-align:left}
+.opt:hover,.opt:focus-visible{background:#f2f6ff}
+.obadge{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--k50);border:1px solid #dfe5ec;padding:3px 0;text-align:center}
+.oname{font-weight:700;font-size:15px;min-width:0}
+.oname small{display:block;font-weight:300;font-size:12px;color:var(--k50);margin-top:2px}
+.opt--gap .oname small{color:var(--amber);font-weight:700}
+.opts{font-size:16px;font-variant-numeric:tabular-nums;font-weight:800}
+.onone{padding:18px 16px;font-size:13px;color:var(--k50)}
+.pane{padding:14px 16px;overflow:auto}
+.sfoot{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid #e6eaef;flex-wrap:wrap}
+.sfoot .btn:last-child{margin-left:auto}
+.fld{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;margin-bottom:5px}
+.fld span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--k50)}
+.fld--3{grid-template-columns:56px 1fr 74px}
+.fld--4{grid-template-columns:56px 1fr 74px 68px}
+.fld input,.fld select{border:1px solid #cdd5df;padding:6px 8px;font-size:13.5px;min-width:0;width:100%}
+
+/* dialogs */
+dialog{border:0;padding:0;max-width:min(960px,96vw);width:100%;background:transparent}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{background:#fff;max-height:90vh;display:flex;flex-direction:column}
+.dlg__head{background:var(--blue);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.dlg__head h2{margin:0;font-size:16px;font-weight:800;letter-spacing:.02em}
+.dlg__head .btn{margin-left:auto;background:rgba(255,255,255,.16);color:#fff;border:0}
+.dlg__body{padding:14px 16px;overflow:auto}
+.dlg__foot{padding:12px 16px;border-top:1px solid #e6eaef}
+.dlg h3{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--blue);margin:16px 0 6px}
+.dlg table{border-collapse:collapse;font-size:13.5px}
+.dlg td,.dlg th{padding:3px 10px 3px 0;text-align:left}
+.dlg input[type=number],.dlg input[type=text]{border:1px solid #cdd5df;padding:5px 7px;font-size:13.5px}
+.dlg input[type=number]{width:70px;text-align:right}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 22px}
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.scolh{font-weight:800;font-size:12px;letter-spacing:.09em;color:#fff;padding:5px 10px;display:inline-block;margin-bottom:8px}
+.fgrp{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--blue);margin:12px 0 5px}
+.log{list-style:none;padding:0;margin:6px 0;font-size:12.5px;color:var(--k50)}
+.got{color:var(--green);font-weight:700}
+.done{color:var(--green);font-weight:700}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* name autocomplete */
+.ac{position:fixed;z-index:60;background:#fff;border:1px solid #cdd5df;box-shadow:0 6px 18px rgba(0,0,0,.14);max-height:260px;overflow:auto;list-style:none;margin:0;padding:0;font-size:14px}
+.ac li{padding:7px 11px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.ac li[aria-selected=true],.ac li:hover{background:#f2f6ff}
+.ac small{color:var(--k50);font-size:12px}
+
+@media(max-width:860px){
+ .band .in{gap:10px}.band .wk{font-size:11px}
+ .wrap{padding:0 12px 40px}
+ .score{grid-template-columns:1fr 1fr;gap:6px 12px;padding:14px}
+ .mid{grid-column:1/-1;order:-1;padding-bottom:4px}
+ .sc{flex-direction:column;align-items:flex-start;gap:4px}
+ .sc--b{flex-direction:column;align-items:flex-end;text-align:right}
+ .sc .n{font-size:32px}.sc .nm{font-size:14px;max-width:100%}
+ .slotdetail{grid-template-columns:1fr}
+ .slotdetail .spinefill{display:none}
+ .benchwrap[hidden]{display:none}
+ .setup,.rules{grid-template-columns:1fr}
+}
+
+/* ---------- phones: one team per page, swiped sideways ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #e6eaef;margin-top:14px}
+.tab{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:7px;background:#fff;border:0;
+ border-bottom:3px solid transparent;padding:9px 12px;text-align:left;color:var(--k50)}
+.tab .tabc{font-size:10px;font-weight:800;letter-spacing:.1em}
+.tab .tabn{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .num{font-size:15px}
+.tab.on{color:#111}
+.tab--afc.on{border-bottom-color:var(--afc)}
+.tab--nfc.on{border-bottom-color:var(--nfc)}
+.tab+.tab{border-left:1px solid #e6eaef}
+.swipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.swipe::-webkit-scrollbar{display:none}
+.pane{flex:0 0 100%;min-width:0;scroll-snap-align:start;background:#fff}
+.pane .slot{border-bottom:1px solid #e6eaef}
+.panehead{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--k50);
+ background:#f1f4f8;padding:7px 12px;border-bottom:1px solid #e6eaef}
+summary.ml{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;padding:10px 12px}
+summary.ml:hover{background:#f7faff}
+.mpos{font-size:15px;font-weight:800;letter-spacing:.02em;color:#111}
+.mpos.sm{font-size:11px;letter-spacing:.06em;color:var(--k50)}
+.slot.is-open-spot .n2{color:var(--k30);font-weight:300;font-style:italic}
+summary.ml .m2.need{color:var(--amber);font-weight:700}
+summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
+.slotdetail--one{display:block}
+.slotdetail--one>div{padding:0 12px 14px}
+#ladder.phone{border:1px solid #e6eaef;border-top:0;margin-top:0}
+
+/* Shown when the card is running inside a preview pane, where the browser
+   blocks downloads and the page has no address of its own. */
+.warnbox{margin:0 0 14px;padding:10px 12px;border-left:4px solid #B07C00;background:#FFF6E5;
+  font-size:13px;line-height:1.45;color:#000}
+.warnbox strong{display:block;margin-bottom:3px}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="in">
+  <span class="logo"><svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080.03 163"><g id="Layer_2" data-name="Layer 2"><g id="Layer_1-2" data-name="Layer 1"><polygon class="cls-1" points="47.05 0 94.08 0 47.02 81.49 94.08 163 47.05 163 0 81.49 47.05 0"/><polygon class="cls-1" points="141.1 0 183.06 67.15 136.03 67.15 94.08 0 141.1 0"/><polygon class="cls-1" points="111.38 81.5 188.16 81.5 141.1 163 94.08 163 127.86 104.47 111.38 104.47 111.38 81.5"/><path class="cls-1" d="M1061.4,44.2a8.65,8.65,0,1,1,2.52,6.1A8.65,8.65,0,0,1,1061.4,44.2Zm8.65,9.94a9.94,9.94,0,1,0-7-2.92A9.94,9.94,0,0,0,1070.05,54.14Z"/><path class="cls-1" d="M1067.91,48.83h-1.26V39.44H1071c1.54,0,3.08.54,3.08,2.52a2.31,2.31,0,0,1-1.3,2.25c.53.23,1.07.46,1.12,1.76l.08,1.71c0,.52.08.71.47.94v.21h-1.55a10.89,10.89,0,0,1-.23-2.35c0-.78-.16-1.68-1.67-1.68h-3.06Zm0-5.11h2.93c.93,0,1.91-.24,1.91-1.63a1.47,1.47,0,0,0-1.68-1.57h-3.16Z"/><path class="cls-1" d="M692.94,143h48.44L687.83,34.19h-68L570.55,143h45.08l8.77-19.55h59.53Zm-59-40.79L653.83,58l20.33,44.18Z"/><path class="cls-1" d="M528.05,100.48c6,0,23.64-7.33,27.26-11.86,5.75-7.18,5.75-23.43,2.88-33.93-5.58-20.5-53.08-20.5-53.08-20.5H416.75V143h43.34V113.2h39.08c4.24,0,13.6,1.7,13.6,9.36V143h45.92s.34-23.61-1.74-28.9C551.51,100.09,522.11,100.48,528.05,100.48Zm-23.5-11.91H460.09V59.68h43.62s10.83-1.17,10.83,14.59C514.54,88.62,504.55,88.57,504.55,88.57Z"/><path class="cls-1" d="M1050.06,49.92c-18.25-19-69.33-15.73-69.33-15.73v.1c-8.07-.38-51.33-1.44-67.86,15.79-11,11.46-9.07,38.22-9.07,38.22s-1.8,29,12.9,41.12c18.65,15.26,65.49,13.7,65.49,13.7V143c7.72.12,47.26.05,64-13.71,14.72-12.07,12.9-41.12,12.9-41.12S1061,61.39,1050.06,49.92Zm-39.68,61.17c-8.43,7.47-29.65,6.2-29.65,6.2v.22c-4.74.14-21,.1-28.19-6.27-4.31-3.81-2.89-23.9-2.89-23.9s-1.59-18.83,3.36-23.4c6.24-5.76,29.18-4.79,29.18-4.79V59c5-.09,22.38-.08,27.73,4.81,5,4.57,3.33,23.44,3.33,23.44s1.45,20-2.87,23.84Z"/><path class="cls-1" d="M843.77,101v3.11c0,12.44-8.86,13.29-27.29,13.29-26.68,0-27.78-6.1-27.78-21.93V79c0-15.14,2.44-20.09,27.78-20.09,15.07,0,25.55.71,27.08,10.17V73.2H889.3V69c-.89-31.8-22.21-34.78-67.94-34.78C772.51,34.22,743,39.3,743,74.39v27.43C743,140.6,776.05,142,821.36,142c19.32,0,37.74.14,52.83-7.79s15.32-18.51,15.32-30.11V101Z"/><path class="cls-1" d="M397.08,68.06c0-33.65-30.65-33.8-73.74-33.8-48.85,0-79,5.24-79,40.31V102c0,34.34,26.65,40,79,40,59.5,0,73.74-6.51,73.74-42.3l1.31-17.19H322.67l-1.33,15.88H352c0,14.71-6,20.4-28.64,20.4-23.09,0-33.3-2-33.3-20.79V80.8c.45-17.12,1.34-23.35,33.3-23.35,13.32,0,27.77-.14,28.64,10.61Z"/></g></g></svg></span>
+  <span class="tag" id="modeTag"></span>
+  <span class="wk" id="wkLabel"></span>
+</div></div>
+
+<div class="wrap">
+  <div class="score">
+    <span class="sc sc--a"><span class="conf conf--afc">AFC</span>
+      <span class="nm"><small>AFC Champion</small><span id="tn0"></span></span>
+      <span class="tot2"><span class="n num" id="tv0">0.00</span><span class="proj" id="tp0" hidden></span></span></span>
+    <span class="mid"><span id="midLab"></span></span>
+    <span class="sc sc--b"><span class="conf conf--nfc">NFC</span>
+      <span class="nm"><small>NFC Champion</small><span id="tn1"></span></span>
+      <span class="tot2"><span class="n num" id="tv1">0.00</span><span class="proj" id="tp1" hidden></span></span></span>
+  </div>
+
+  <div class="bar" id="bar"></div>
+  <div id="notice"></div>
+  <div class="warn" id="warn" hidden></div>
+
+  <div class="ladder" id="ladder"></div>
+
+  <details class="benchwrap" id="benchwrap" open>
+    <summary>Bench &middot; <span id="benchCount">6 spots each</span></summary>
+    <div class="ladder" id="benchRows"></div>
+  </details>
+
+  <ul class="notes" id="notes"></ul>
+
+  <div class="foot" id="foot">
+    <span class="key"><b class="keyt">Legend</b>
+      <span class="pill pill--proj num">12.40</span>Projected
+      <span class="pill pill--live num">8.60</span>In Progress
+      <span class="pill pill--final num">21.92</span>Final</span>
+    <span class="status" id="status" aria-live="polite"></span>
+  </div>
+  <p class="help help--foot">Stats come from ESPN's public game feed and refresh every 30 seconds while a game is live. The NFL sometimes corrects stats a few days later, so refresh once more before calling it final. Bench points are shown for reference and are not in the totals.</p>
+</div>
+
+<dialog id="dlgSetup" aria-labelledby="ttlSetup">
+  <div class="dlg">
+    <div class="dlg__head"><h2 id="ttlSetup">Setup</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__body" id="setupBody"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgShare" aria-labelledby="shareTitle">
+  <div class="dlg">
+    <div class="dlg__head"><h2 id="shareTitle">Share</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__body" id="shareBody"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgRules" aria-labelledby="ttlRules">
+  <div class="dlg">
+    <div class="dlg__head"><h2 id="ttlRules">Scoring</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__body" id="rulesBody"></div>
+    <div class="dlg__foot"><button class="btn" data-f="resetRules">Reset to the Yahoo league values</button></div>
+  </div>
+</dialog>
+
+<script>
+/* Fantasy championship calculator: scoring rules and stat-feed parsing.
+   Pure logic, no DOM. Runs in the browser (window.FFCore) and in Node (module.exports). */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- teams
+  var TEAMS = [
+    ['ARI', 'Arizona', 'Cardinals'], ['ATL', 'Atlanta', 'Falcons'], ['BAL', 'Baltimore', 'Ravens'],
+    ['BUF', 'Buffalo', 'Bills'], ['CAR', 'Carolina', 'Panthers'], ['CHI', 'Chicago', 'Bears'],
+    ['CIN', 'Cincinnati', 'Bengals'], ['CLE', 'Cleveland', 'Browns'], ['DAL', 'Dallas', 'Cowboys'],
+    ['DEN', 'Denver', 'Broncos'], ['DET', 'Detroit', 'Lions'], ['GB', 'Green Bay', 'Packers'],
+    ['HOU', 'Houston', 'Texans'], ['IND', 'Indianapolis', 'Colts'], ['JAX', 'Jacksonville', 'Jaguars'],
+    ['KC', 'Kansas City', 'Chiefs'], ['LV', 'Las Vegas', 'Raiders'], ['LAC', 'Los Angeles', 'Chargers'],
+    ['LAR', 'Los Angeles', 'Rams'], ['MIA', 'Miami', 'Dolphins'], ['MIN', 'Minnesota', 'Vikings'],
+    ['NE', 'New England', 'Patriots'], ['NO', 'New Orleans', 'Saints'], ['NYG', 'New York', 'Giants'],
+    ['NYJ', 'New York', 'Jets'], ['PHI', 'Philadelphia', 'Eagles'], ['PIT', 'Pittsburgh', 'Steelers'],
+    ['SF', 'San Francisco', '49ers'], ['SEA', 'Seattle', 'Seahawks'], ['TB', 'Tampa Bay', 'Buccaneers'],
+    ['TEN', 'Tennessee', 'Titans'], ['WSH', 'Washington', 'Commanders']
+  ].map(function (t) { return { abbr: t[0], loc: t[1], name: t[2] }; });
+
+  var TEAM_ALIASES = {
+    WAS: 'WSH', LA: 'LAR', JAC: 'JAX', GNB: 'GB', KAN: 'KC', NWE: 'NE', NOR: 'NO', SFO: 'SF', TAM: 'TB',
+    LVR: 'LV', OAK: 'LV', SD: 'LAC', STL: 'LAR', HST: 'HOU', BLT: 'BAL', CLV: 'CLE', ARZ: 'ARI',
+    NINERS: 'SF', BUCS: 'TB', PATS: 'NE', JAGS: 'JAX', COMMIES: 'WSH'
+  };
+
+  /** Turn whatever the user typed ("NE", "Patriots", "New England", "WAS") into a feed abbreviation, or ''. */
+  function teamAbbr(input) {
+    var raw = String(input || '').trim();
+    if (!raw) return '';
+    var up = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var i;
+    for (i = 0; i < TEAMS.length; i++) if (TEAMS[i].abbr === up) return up;
+    if (TEAM_ALIASES[up]) return TEAM_ALIASES[up];
+    var low = norm(raw);
+    for (i = 0; i < TEAMS.length; i++) {
+      if (norm(TEAMS[i].name) === low || norm(TEAMS[i].loc + ' ' + TEAMS[i].name) === low) return TEAMS[i].abbr;
+    }
+    // A city alone is only usable when one team plays there.
+    var hits = TEAMS.filter(function (t) { return norm(t.loc) === low; });
+    return hits.length === 1 ? hits[0].abbr : '';
+  }
+
+  function teamInfo(abbr) {
+    for (var i = 0; i < TEAMS.length; i++) if (TEAMS[i].abbr === abbr) return TEAMS[i];
+    return null;
+  }
+
+  // ---------------------------------------------------------------- names
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[.'’`]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .replace(/\s+(jr|sr|ii|iii|iv|v)$/, '');
+  }
+
+  function lev(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length, i, j;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [];
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur = [i];
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+
+  /** Split "Amon-Ra St. Brown" into normalized first and remaining parts. */
+  function nameParts(full) {
+    var s = String(full || '').trim();
+    var sp = s.search(/\s/);
+    if (sp < 0) return { first: norm(s), rest: '' };
+    return { first: norm(s.slice(0, sp)), rest: norm(s.slice(sp + 1)) };
+  }
+
+  /** Two full names refer to the same player (allows small typos like "Pinerio" for "Pineiro"). */
+  function sameName(a, b) {
+    var x = norm(a), y = norm(b);
+    if (!x || !y) return false;
+    if (x === y) return true;
+    if (x.replace(/ /g, '') === y.replace(/ /g, '')) return true;
+    if (Math.min(x.length, y.length) >= 6 && x[0] === y[0] && lev(x, y) <= 2) return true;
+    return false;
+  }
+
+  /** Play-by-play abbreviation ("J.McCarthy", "A.St. Brown") matches a full name ("J.J. McCarthy"). */
+  function abbrMatchesName(abbr, full) {
+    var m = /^\s*([A-Za-z]{1,3})\.\s*(.+?)\s*$/.exec(String(abbr || ''));
+    if (!m) return false;
+    var p = nameParts(full);
+    if (!p.rest) return false;
+    var init = m[1].toLowerCase();
+    var rest = norm(m[2]);
+    if (p.first.replace(/ /g, '').indexOf(init) !== 0) return false;
+    return rest === p.rest || (rest.length >= 5 && lev(rest, p.rest) <= 1);
+  }
+
+  // ---------------------------------------------------------------- rules
+  var PA_TIER_LABELS = ['0', '1–6', '7–13', '14–20', '21–27', '28–34', '35+'];
+  var PA_TIER_MAX = [0, 6, 13, 20, 27, 34, Infinity];
+
+  var DEFAULT_RULES = {
+    passYdsPerPt: 25, passTD: 4, passInt: -2,
+    rushYdsPerPt: 10, rushTD: 6,
+    recYdsPerPt: 10, recTD: 6,
+    retTD: 6, twoPt: 2, fumLost: -2, fumRecTD: 6,
+    fg0_19: 3, fg20_29: 3, fg30_39: 3, fg40_49: 4, fg50: 5, pat: 1,
+    sack: 1, defInt: 2, fumRec: 2, defTD: 6, safety: 2, block: 2, defRetTD: 6, fourthStop: 2, patRet: 2,
+    paTiers: [10, 7, 4, 1, 0, -1, -4]
+  };
+
+  // Stat keys, the label shown to the user, and how each turns into points.
+  var OFF_STATS = [
+    { key: 'passYds', label: 'Passing yards', per: 'passYdsPerPt' },
+    { key: 'passTD', label: 'Passing TDs', rule: 'passTD' },
+    { key: 'passInt', label: 'Interceptions thrown', rule: 'passInt' },
+    { key: 'rushYds', label: 'Rushing yards', per: 'rushYdsPerPt' },
+    { key: 'rushTD', label: 'Rushing TDs', rule: 'rushTD' },
+    { key: 'recYds', label: 'Receiving yards', per: 'recYdsPerPt' },
+    { key: 'recTD', label: 'Receiving TDs', rule: 'recTD' },
+    { key: 'retTD', label: 'Kick/punt return TDs', rule: 'retTD' },
+    { key: 'twoPt', label: '2-point conversions', rule: 'twoPt' },
+    { key: 'fumLost', label: 'Fumbles lost', rule: 'fumLost' },
+    { key: 'fumRecTD', label: 'Fumble recovery TDs', rule: 'fumRecTD' }
+  ];
+  var K_STATS = [
+    { key: 'fg0_19', label: 'FG 0–19 yards', rule: 'fg0_19' },
+    { key: 'fg20_29', label: 'FG 20–29 yards', rule: 'fg20_29' },
+    { key: 'fg30_39', label: 'FG 30–39 yards', rule: 'fg30_39' },
+    { key: 'fg40_49', label: 'FG 40–49 yards', rule: 'fg40_49' },
+    { key: 'fg50', label: 'FG 50+ yards', rule: 'fg50' },
+    { key: 'pat', label: 'Extra points', rule: 'pat' }
+  ];
+  var DEF_STATS = [
+    { key: 'sacks', label: 'Sacks', rule: 'sack' },
+    { key: 'ints', label: 'Interceptions', rule: 'defInt' },
+    { key: 'fumRec', label: 'Fumble recoveries', rule: 'fumRec' },
+    { key: 'defTD', label: 'Defensive TDs', rule: 'defTD' },
+    { key: 'safeties', label: 'Safeties', rule: 'safety' },
+    { key: 'blocks', label: 'Blocked kicks', rule: 'block' },
+    { key: 'retTD', label: 'Kick/punt return TDs', rule: 'defRetTD' },
+    { key: 'pa', label: 'Points allowed', tier: true },
+    { key: 'fourthStops', label: '4th-down stops', rule: 'fourthStop' },
+    { key: 'patRet', label: 'PAT returns', rule: 'patRet' }
+  ];
+
+  function statDefs(kind) {
+    if (kind === 'DEF') return DEF_STATS;
+    if (kind === 'K') return K_STATS.concat(OFF_STATS);
+    return OFF_STATS.concat(K_STATS);
+  }
+  function kindOf(pos) {
+    var p = String(pos || '').toUpperCase();
+    if (p === 'DEF' || p === 'DST' || p === 'D/ST') return 'DEF';
+    if (p === 'K') return 'K';
+    return 'OFF';
+  }
+
+  function paPoints(pa, rules) {
+    if (pa === null || pa === undefined || pa === '' || isNaN(pa)) return 0;
+    var tiers = rules.paTiers || DEFAULT_RULES.paTiers;
+    for (var i = 0; i < PA_TIER_MAX.length; i++) if (pa <= PA_TIER_MAX[i]) return Number(tiers[i]) || 0;
+    return 0;
+  }
+
+  /** Score one lineup slot. Returns { total, parts: [{key,label,value,pts}] } (parts only for non-zero stats). */
+  function score(kind, stats, rules) {
+    rules = rules || DEFAULT_RULES;
+    var defs = statDefs(kind), total = 0, parts = [];
+    defs.forEach(function (d) {
+      var v = stats ? stats[d.key] : 0, pts;
+      if (d.tier) {
+        if (v === null || v === undefined || v === '') return;
+        pts = paPoints(Number(v), rules);
+      } else {
+        v = Number(v) || 0;
+        if (d.per) { var per = Number(rules[d.per]); pts = per ? v / per : 0; }
+        else pts = v * (Number(rules[d.rule]) || 0);
+      }
+      total += pts;
+      if (d.tier || v !== 0) parts.push({ key: d.key, label: d.label, value: v, pts: pts });
+    });
+    return { total: total, parts: parts };
+  }
+
+  function emptyStats(kind) {
+    var o = {};
+    statDefs(kind).forEach(function (d) { o[d.key] = d.tier ? null : 0; });
+    return o;
+  }
+
+  // ---------------------------------------------------------------- feed parsing
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function firstOfPair(v) { return num(String(v == null ? '' : v).split(/[\/-]/)[0]); }
+  function pair(v) { var a = String(v == null ? '' : v).split(/[\/-]/); return [num(a[0]), num(a[1])]; }
+
+  function parseScoreboard(json) {
+    var out = { season: null, seasonType: null, week: null, games: [], byTeam: {} };
+    if (!json) return out;
+    if (json.season) { out.season = json.season.year || null; out.seasonType = json.season.type || null; }
+    if (json.week) out.week = json.week.number || null;
+    (json.events || []).forEach(function (ev) {
+      var comp = (ev.competitions || [])[0] || {};
+      var st = (comp.status || ev.status || {});
+      var type = st.type || {};
+      var g = {
+        id: String(ev.id), date: ev.date || comp.date || null, shortName: ev.shortName || '',
+        state: type.state || 'pre', detail: type.shortDetail || type.detail || type.description || '', teams: [],
+        period: num(st.period), clock: num(st.clock)
+      };
+      (comp.competitors || []).forEach(function (c) {
+        var ab = teamAbbr((c.team || {}).abbreviation) || String((c.team || {}).abbreviation || '').toUpperCase();
+        g.teams.push({ abbr: ab, score: num(c.score), homeAway: c.homeAway });
+      });
+      g.teams.forEach(function (t, i) {
+        var o = g.teams[1 - i];
+        out.byTeam[t.abbr] = { game: g, opp: o ? o.abbr : '', homeAway: t.homeAway, score: t.score, oppScore: o ? o.score : 0 };
+      });
+      out.games.push(g);
+    });
+    return out;
+  }
+
+  function groupRows(group) {
+    // Each athlete row becomes {key: value} using the group's own key list.
+    var keys = group.keys || [];
+    return (group.athletes || []).map(function (a) {
+      var row = {};
+      (a.stats || []).forEach(function (v, i) { if (keys[i]) row[keys[i]] = v; });
+      return { id: String((a.athlete || {}).id || ''), name: (a.athlete || {}).displayName || '', row: row };
+    });
+  }
+
+  /** Parse one game-summary response into per-team player stats, defense stats and scoring events. */
+  function parseSummary(json, stateHint) {
+    var comp = (((json || {}).header || {}).competitions || [])[0] || {};
+    var type = ((comp.status || {}).type) || {};
+    var game = { id: String(((json || {}).header || {}).id || comp.id || ''), state: type.state || stateHint || 'pre', detail: type.shortDetail || type.detail || '', teams: {} };
+    var idToAbbr = {};
+
+    (comp.competitors || []).forEach(function (c) {
+      var t = c.team || {};
+      var ab = teamAbbr(t.abbreviation) || String(t.abbreviation || '').toUpperCase();
+      idToAbbr[String(t.id || c.id)] = ab;
+      game.teams[ab] = {
+        abbr: ab, id: String(t.id || c.id), score: num(c.score), homeAway: c.homeAway, opp: '',
+        athletes: {}, teamStats: {},
+        ev: { twoPtPbp: [], twoPtScoring: [], fgScoring: [], fgPbp: [], ownFumTD: [] },
+        def: { sacks: 0, ints: 0, fumRec: 0, defTD: 0, safeties: 0, blocks: 0, retTD: 0, pa: null, fourthStops: 0, patRet: 0 },
+        tdCount: 0, flags: []
+      };
+    });
+    var abbrs = Object.keys(game.teams);
+    if (abbrs.length === 2) { game.teams[abbrs[0]].opp = abbrs[1]; game.teams[abbrs[1]].opp = abbrs[0]; }
+    function teamOf(ref) {
+      if (!ref) return null;
+      var ab = ref.abbreviation ? (teamAbbr(ref.abbreviation) || String(ref.abbreviation).toUpperCase()) : idToAbbr[String(ref.id)];
+      return game.teams[ab] || game.teams[idToAbbr[String(ref.id)]] || null;
+    }
+
+    var box = (json || {}).boxscore || {};
+
+    // Team totals (used for the defense line of the opponent).
+    (box.teams || []).forEach(function (bt) {
+      var T = teamOf(bt.team); if (!T) return;
+      (bt.statistics || []).forEach(function (s) { if (!(s.name in T.teamStats)) T.teamStats[s.name] = s.displayValue; });
+    });
+
+    // Player lines.
+    (box.players || []).forEach(function (bp) {
+      var T = teamOf(bp.team); if (!T) return;
+      function ath(r) {
+        if (!T.athletes[r.id || r.name]) T.athletes[r.id || r.name] = { id: r.id, name: r.name, stats: emptyStats('OFF'), fgMade: 0, defInts: 0, defSacks: 0 };
+        return T.athletes[r.id || r.name];
+      }
+      (bp.statistics || []).forEach(function (g) {
+        groupRows(g).forEach(function (r) {
+          var a = ath(r), s = a.stats, v = r.row;
+          switch (g.name) {
+            case 'passing':
+              s.passYds += num(v.passingYards); s.passTD += num(v.passingTouchdowns); s.passInt += num(v.interceptions); break;
+            case 'rushing':
+              s.rushYds += num(v.rushingYards); s.rushTD += num(v.rushingTouchdowns); break;
+            case 'receiving':
+              s.recYds += num(v.receivingYards); s.recTD += num(v.receivingTouchdowns); break;
+            case 'fumbles':
+              s.fumLost += num(v.fumblesLost); break;
+            case 'kickReturns':
+              s.retTD += num(v.kickReturnTouchdowns); break;
+            case 'puntReturns':
+              s.retTD += num(v.puntReturnTouchdowns); break;
+            case 'kicking':
+              a.fgMade += firstOfPair(v['fieldGoalsMade/fieldGoalAttempts']);
+              s.pat += firstOfPair(v['extraPointsMade/extraPointAttempts']); break;
+            case 'interceptions':
+              a.defInts += num(v.interceptions); break;
+            case 'defensive':
+              a.defSacks += num(v.sacks); break;
+          }
+        });
+      });
+    });
+
+    // Every play, once, with the team that had the ball.
+    var plays = [], seen = {};
+    var drives = (json || {}).drives || {};
+    var driveList = (drives.previous || []).concat(drives.current ? [drives.current] : []);
+    driveList.forEach(function (d) {
+      var T = teamOf(d.team);
+      (d.plays || []).forEach(function (p) {
+        var pid = String(p.id || '');
+        if (pid && seen[pid]) return;
+        if (pid) seen[pid] = 1;
+        plays.push({ id: pid, type: ((p.type || {}).text) || '', text: p.text || '', offense: T });
+      });
+    });
+    var playById = {};
+    plays.forEach(function (p) { if (p.id) playById[p.id] = p; });
+
+    // Scoring plays: field-goal distances, 2-point tries, safeties, defensive and return touchdowns.
+    var scoringTeamByPlay = {};
+    ((json || {}).scoringPlays || []).forEach(function (sp) {
+      var T = teamOf(sp.team); if (!T) return;
+      var ttext = ((sp.type || {}).text) || '';
+      var stype = ((sp.scoringType || {}).name) || '';
+      var text = sp.text || '';
+      if (sp.id) scoringTeamByPlay[String(sp.id)] = T;
+      var m;
+
+      if (stype === 'field-goal' || /field goal/i.test(ttext)) {
+        m = /^\s*(.+?)\s+(\d+)\s+Yd\.?\s+Field Goal/i.exec(text);
+        if (m) T.ev.fgScoring.push({ name: m[1], dist: num(m[2]) });
+      }
+
+      var re2 = /\(([^()]*?)\s+Pass (?:to|To)\s+([^()]*?)\s+for Two-Point Conversion\)/gi;
+      while ((m = re2.exec(text))) { T.ev.twoPtScoring.push(m[1]); T.ev.twoPtScoring.push(m[2]); }
+      var re3 = /\(([^()]*?)\s+(?:Run|Rush)\s+for Two-Point Conversion\)/gi;
+      while ((m = re3.exec(text))) T.ev.twoPtScoring.push(m[1]);
+
+      if (/defensive (2pt|two)/i.test(ttext + ' ' + text)) { T.def.patRet += 1; return; }
+      if (stype === 'safety' || /^safety$/i.test(ttext)) { T.def.safeties += 1; return; }
+
+      var isTD = stype === 'touchdown' || /touchdown/i.test(ttext);
+      if (!isTD) return;
+      T.tdCount += 1;
+      if (/^(passing|rushing) touchdown$/i.test(ttext)) return;
+      var play = playById[String(sp.id || '')];
+      var hadBall = play && play.offense === T;
+      if (/kickoff|punt|blocked|field goal/i.test(ttext)) { T.def.retTD += 1; return; }
+      if (/interception/i.test(ttext)) { T.def.defTD += 1; return; }
+      if (/fumble/i.test(ttext)) {
+        if (/\(own\)/i.test(ttext) || (hadBall && !/opponent|return/i.test(ttext))) {
+          m = /^\s*(.+?)\s+\d+\s+Yd/i.exec(text);
+          if (m) T.ev.ownFumTD.push(m[1]);
+          return;
+        }
+        T.def.defTD += 1; return;
+      }
+      if (hadBall) return; // an offensive score under an unfamiliar label
+      T.def.defTD += 1;
+      T.flags.push('A touchdown was labelled "' + ttext + '" in the feed and counted as a defensive TD. Check it.');
+    });
+
+    // Play-by-play text: 2-point tries, field goals, blocked kicks.
+    var NAME = "([A-Z][A-Za-z]{0,2}\\.\\s?(?:St\\.\\s?|Van\\s|De\\s|La\\s)?[A-Z][A-Za-z'\\-]+(?:\\s(?:Jr|Sr|II|III|IV)\\b\\.?)?)";
+    plays.forEach(function (p) {
+      var text = p.text, T = p.offense, m;
+      if (!T) return;
+      var nullified = /No Play/i.test(text);
+      var scorer = scoringTeamByPlay[p.id] || T;
+
+      if (/TWO-POINT CONVERSION ATTEMPT/i.test(text) && !/DEFENSIVE TWO-POINT/i.test(text)) {
+        // After a replay reversal the description repeats the try; the last one is the ruling that stands.
+        var last = text.split(/TWO-POINT CONVERSION ATTEMPT\.?/i).pop();
+        var cut = last.split(/ATTEMPT SUCCEEDS/i);
+        if (cut.length > 1 && !/No Play/i.test(cut.slice(1).join(' '))) {
+          var seg = cut[0], got = false;
+          m = new RegExp(NAME + '\\s+pass\\b.*?\\bto\\s+(?:\\d+-)?' + NAME + '\\s+is complete').exec(seg);
+          if (m) { scorer.ev.twoPtPbp.push(m[1]); scorer.ev.twoPtPbp.push(m[2]); got = true; }
+          else {
+            m = new RegExp(NAME + '\\s+(?:rushes|scrambles|runs|up the middle|left|right)').exec(seg);
+            if (m) { scorer.ev.twoPtPbp.push(m[1]); got = true; }
+          }
+          if (!got) scorer.flags.push('A 2-point conversion was scored but the player could not be read from the play description. Check 2-point conversions.');
+        }
+      }
+
+      if (!nullified) {
+        m = new RegExp(NAME + '\\s+(\\d+) yard field goal is GOOD').exec(text);
+        if (m) T.ev.fgPbp.push({ abbr: m[1], dist: num(m[2]) });
+
+        if (/\bBLOCKED\b/i.test(text)) {
+          // The kicking team is the one with the ball, except on an extra point after a defensive score.
+          var kicking = /extra point/i.test(text) ? scorer : T;
+          var blocker = game.teams[kicking.opp];
+          if (blocker) blocker.def.blocks += 1;
+        }
+      }
+    });
+
+    // Defense lines.
+    var started = game.state === 'in' || game.state === 'post';
+    abbrs.forEach(function (ab) {
+      var T = game.teams[ab], O = game.teams[T.opp]; if (!O) return;
+      var d = T.def, list = Object.keys(T.athletes).map(function (k) { return T.athletes[k]; });
+      var sumSacks = list.reduce(function (s, a) { return s + a.defSacks; }, 0);
+      var sumInts = list.reduce(function (s, a) { return s + a.defInts; }, 0);
+      d.sacks = ('sacksYardsLost' in O.teamStats) ? firstOfPair(O.teamStats.sacksYardsLost) : Math.round(sumSacks);
+      d.ints = Math.max(sumInts, ('interceptions' in O.teamStats) ? num(O.teamStats.interceptions) : 0);
+      d.fumRec = num(O.teamStats.fumblesLost);
+      if ('fourthDownEff' in O.teamStats) { var fd = pair(O.teamStats.fourthDownEff); d.fourthStops = Math.max(0, fd[1] - fd[0]); }
+      d.pa = started ? O.score : null;
+
+      var offTD = list.reduce(function (s, a) { return s + a.stats.rushTD + a.stats.recTD; }, 0);
+      var other = d.defTD + d.retTD + T.ev.ownFumTD.length;
+      if (T.tdCount && T.tdCount - offTD !== other) {
+        T.flags.push('Touchdown count does not add up for ' + ab + ' (' + T.tdCount + ' scored, ' + offTD + ' rushing/receiving, ' + other + ' other). Check defensive and return TDs.');
+      }
+    });
+    return game;
+  }
+
+  function findAthlete(T, typed) {
+    if (!T) return null;
+    var list = Object.keys(T.athletes).map(function (k) { return T.athletes[k]; });
+    var n = norm(typed), i;
+    if (!n) return null;
+    for (i = 0; i < list.length; i++) if (norm(list[i].name) === n) return list[i];
+    var fuzzy = list.filter(function (a) { return sameName(a.name, typed); });
+    if (fuzzy.length === 1) return fuzzy[0];
+    var tp = nameParts(typed);
+    var loose = list.filter(function (a) { var p = nameParts(a.name); return p.rest && p.rest === tp.rest && p.first[0] === tp.first[0]; });
+    return loose.length === 1 ? loose[0] : null;
+  }
+
+  function bucketFG(stats, dist) {
+    if (dist >= 50) stats.fg50 += 1;
+    else if (dist >= 40) stats.fg40_49 += 1;
+    else if (dist >= 30) stats.fg30_39 += 1;
+    else if (dist >= 20) stats.fg20_29 += 1;
+    else stats.fg0_19 += 1;
+  }
+
+  /** Stats for one typed player name on one team of a parsed game. */
+  function playerStats(T, typed) {
+    var res = { found: false, matchedName: '', stats: emptyStats('OFF'), flags: [] };
+    if (!T) return res;
+    var a = findAthlete(T, typed);
+    var ref = a ? a.name : typed;
+    if (a) { res.found = true; res.matchedName = a.name; Object.keys(a.stats).forEach(function (k) { res.stats[k] = a.stats[k]; }); }
+    function isMe(full) { return sameName(full, ref) || sameName(full, typed); }
+    function isMeAbbr(ab) { return abbrMatchesName(ab, ref) || abbrMatchesName(ab, typed); }
+
+    // 2-point conversions: play-by-play and the scoring summary should agree; take the larger.
+    var a2 = T.ev.twoPtPbp.filter(isMeAbbr).length, b2 = T.ev.twoPtScoring.filter(isMe).length;
+    res.stats.twoPt = Math.max(a2, b2);
+    res.stats.fumRecTD = T.ev.ownFumTD.filter(isMe).length;
+
+    // Field goals by distance.
+    var fgMade = a ? a.fgMade : 0;
+    var d1 = T.ev.fgScoring.filter(function (f) { return isMe(f.name); }).map(function (f) { return f.dist; });
+    var d2 = T.ev.fgPbp.filter(function (f) { return isMeAbbr(f.abbr); }).map(function (f) { return f.dist; });
+    var dists = d2.length > d1.length ? d2 : d1;
+    if (fgMade > dists.length) {
+      var kickers = Object.keys(T.athletes).filter(function (k) { return T.athletes[k].fgMade > 0; });
+      if (kickers.length === 1) {
+        var all1 = T.ev.fgScoring.map(function (f) { return f.dist; }), all2 = T.ev.fgPbp.map(function (f) { return f.dist; });
+        var all = all2.length > all1.length ? all2 : all1;
+        if (all.length > dists.length) dists = all;
+      }
+    }
+    dists.forEach(function (d) { bucketFG(res.stats, d); });
+    if (fgMade > dists.length) {
+      res.stats.fg0_19 += fgMade - dists.length;
+      res.flags.push((fgMade - dists.length) + ' made field goal(s) have no distance in the feed yet and are counted in the 0–19 column. Check and correct by hand.');
+    }
+    if (res.stats.twoPt || res.stats.fumRecTD || dists.length) res.found = true;
+    return res;
+  }
+
+  function defenseStats(T) {
+    var s = emptyStats('DEF');
+    if (!T) return s;
+    Object.keys(s).forEach(function (k) { s[k] = T.def[k]; });
+    return s;
+  }
+
+  /** Evaluate one lineup slot ({pos, name, team, ov}) against a parsed team (or null if no game data yet). */
+  function evalSlot(slot, T, rules) {
+    var kind = kindOf(slot.pos), live;
+    if (kind === 'DEF') {
+      live = { found: !!T, matchedName: '', stats: defenseStats(T), flags: T ? T.flags.slice() : [] };
+    } else {
+      live = playerStats(T, slot.name);
+      if (T) T.flags.forEach(function (f) { if (/2-point/.test(f)) live.flags.push(f); });
+    }
+    var stats = {}, overridden = [], ov = slot.ov || {};
+    Object.keys(live.stats).forEach(function (k) { stats[k] = live.stats[k]; });
+    Object.keys(ov).forEach(function (k) {
+      if (!(k in stats)) return;
+      if (ov[k] === '' || ov[k] === null || ov[k] === undefined || !isFinite(Number(ov[k]))) return;
+      stats[k] = Number(ov[k]); overridden.push(k);
+    });
+    var sc = score(kind, stats, rules);
+    return { kind: kind, live: live, stats: stats, overridden: overridden, total: sc.total, parts: sc.parts, flags: live.flags };
+  }
+
+  // ---------------------------------------------------------------- player list (suggestions and checks)
+  var SLOT_POSITIONS = { QB: ['QB'], RB: ['RB'], WR: ['WR'], TE: ['TE'], FLEX: ['WR', 'RB', 'TE'], K: ['K'], DEF: ['DEF'] };
+  /** Positions a roster slot accepts; an unset bench spot accepts anyone. */
+  function allowedPositions(pos) { return SLOT_POSITIONS[String(pos || '').toUpperCase()] || ['QB', 'RB', 'WR', 'TE', 'K']; }
+
+  /** "Name|POS|TEAM|tier;..." -> [{name, pos, team, tier, n, words}] */
+  function parsePlayers(data) {
+    return String(data || '').split(';').filter(Boolean).map(function (row) {
+      var f = row.split('|'), n = norm(f[0]);
+      return { name: f[0], pos: f[1], team: f[2], tier: Number(f[3]) || 0, n: n, words: n.split(' ') };
+    });
+  }
+
+  /** Players whose name matches what has been typed so far, in-position first. */
+  function suggestPlayers(list, query, allowed, limit) {
+    var q = norm(query); if (!q) return [];
+    var toks = q.split(' '), hits = [];
+    list.forEach(function (p) {
+      var rank;
+      if (p.n.indexOf(q) === 0) rank = 0;
+      else {
+        var all = toks.every(function (t) { return p.words.some(function (w) { return w.indexOf(t) === 0; }); });
+        if (!all) return;
+        rank = p.words[p.words.length - 1].indexOf(toks[0]) === 0 ? 1 : 2;
+      }
+      hits.push({ p: p, inPos: allowed.indexOf(p.pos) >= 0, rank: rank });
+    });
+    hits.sort(function (a, b) {
+      return (a.inPos === b.inPos ? 0 : (a.inPos ? -1 : 1)) || (a.rank - b.rank) || (a.p.tier - b.p.tier) || (a.p.n < b.p.n ? -1 : a.p.n > b.p.n ? 1 : 0);
+    });
+    limit = limit || 8;
+    var inPos = hits.filter(function (h) { return h.inPos; }).slice(0, limit);
+    // Other positions are offered only when the slot's own position has few matches.
+    var others = inPos.length < 4 ? hits.filter(function (h) { return !h.inPos; }).slice(0, 4) : [];
+    return inPos.concat(others).map(function (h) { return { name: h.p.name, pos: h.p.pos, team: h.p.team, inPos: h.inPos }; });
+  }
+
+  /** NFL teams matching what has been typed (nickname, city or abbreviation), for a defense box. */
+  function suggestTeams(query, limit) {
+    var q = norm(query); if (!q) return [];
+    var toks = q.split(' ');
+    return TEAMS.filter(function (t) {
+      var words = norm(t.loc + ' ' + t.name).split(' ').concat([t.abbr.toLowerCase()]);
+      return toks.every(function (k) { return words.some(function (w) { return w.indexOf(k) === 0; }); });
+    }).slice(0, limit || 8).map(function (t) { return { name: t.name, pos: 'DEF', team: t.abbr, inPos: true }; });
+  }
+  /** "Broncos", "Denver", "DEN" or "Broncos D/ST" -> "DEN"; '' when it is not a team. */
+  function defenseTeam(text) {
+    return teamAbbr(String(text || '').replace(/\s*(defense|defence|def|d\/st|dst)\s*$/i, ''));
+  }
+
+  /** Look a typed name up in the list. Returns { known, exact: [players], problem: text or '' }. */
+  function checkPlayer(list, name, allowed, team) {
+    var res = { known: false, exact: [], problem: '' };
+    if (!norm(name)) return res;
+    var n = norm(name);
+    var m = list.filter(function (p) { return p.n === n; });
+    if (!m.length) m = list.filter(function (p) { return sameName(p.name, name); });
+    if (!m.length) { res.problem = name + ' is not on the player list. Check the spelling.'; return res; }
+    res.known = true;
+    var inPos = m.filter(function (p) { return allowed.indexOf(p.pos) >= 0; });
+    if (!inPos.length) {
+      res.problem = m[0].name + ' is listed as a ' + m[0].pos + ', which does not fit this ' + (allowed.length === 1 ? allowed[0] : allowed.join('/')) + ' spot.';
+      return res;
+    }
+    res.exact = inPos;
+    if (team && !inPos.some(function (p) { return p.team === team; })) {
+      res.problem = inPos[0].name + ' is listed with ' + inPos.map(function (p) { return p.team; }).join(' or ') + ', not ' + team + '. Check the team.';
+    }
+    return res;
+  }
+
+  // ---------------------------------------------------------------- projections (Sleeper's public projected stat lines)
+  function pnum(o, k) { var v = o ? Number(o[k]) : 0; return isFinite(v) ? v : 0; }
+
+  /** Turn one projected stat line (Sleeper's key names) into this app's stat keys. */
+  function projectionToStats(st, isDef) {
+    if (isDef) {
+      return {
+        sacks: pnum(st, 'sack'), ints: pnum(st, 'int'), fumRec: pnum(st, 'fum_rec'), defTD: pnum(st, 'def_td'), safeties: pnum(st, 'safe'),
+        blocks: pnum(st, 'blk_kick'), retTD: ('def_st_td' in st) ? pnum(st, 'def_st_td') : pnum(st, 'st_td'),
+        pa: ('pts_allow' in st) ? pnum(st, 'pts_allow') : null, fourthStops: 0, patRet: pnum(st, 'def_2pt')
+      };
+    }
+    var o = emptyStats('OFF');
+    o.passYds = pnum(st, 'pass_yd'); o.passTD = pnum(st, 'pass_td'); o.passInt = pnum(st, 'pass_int');
+    o.rushYds = pnum(st, 'rush_yd'); o.rushTD = pnum(st, 'rush_td');
+    o.recYds = pnum(st, 'rec_yd'); o.recTD = pnum(st, 'rec_td');
+    o.retTD = ('st_td' in st) ? pnum(st, 'st_td') : pnum(st, 'kr_td') + pnum(st, 'pr_td');
+    o.twoPt = pnum(st, 'pass_2pt') + pnum(st, 'rush_2pt') + pnum(st, 'rec_2pt');
+    o.fumLost = pnum(st, 'fum_lost'); o.fumRecTD = pnum(st, 'fum_rec_td');
+    o.fg0_19 = pnum(st, 'fgm_0_19'); o.fg20_29 = pnum(st, 'fgm_20_29'); o.fg30_39 = pnum(st, 'fgm_30_39'); o.fg40_49 = pnum(st, 'fgm_40_49');
+    o.fg50 = ('fgm_50p' in st) ? pnum(st, 'fgm_50p') : pnum(st, 'fgm_50_59') + pnum(st, 'fgm_60p');
+    // Field goals projected without a distance are counted in the 30-39 column.
+    var split = o.fg0_19 + o.fg20_29 + o.fg30_39 + o.fg40_49 + o.fg50, fgm = pnum(st, 'fgm');
+    if (fgm > split + 0.005) o.fg30_39 += fgm - split;
+    o.pat = pnum(st, 'xpm');
+    return o;
+  }
+
+  /** Index the projections list by player name and team, and by team for defenses. */
+  function parseProjections(rows) {
+    var idx = { byKey: {}, byName: {}, def: {}, count: 0, source: '' };
+    if (!Array.isArray(rows)) return idx;
+    rows.forEach(function (r) {
+      if (!r || typeof r !== 'object' || !r.stats || typeof r.stats !== 'object') return;
+      var pl = r.player || {}, pos = String(pl.position || '').toUpperCase();
+      var team = teamAbbr(r.team || pl.team) || teamAbbr(r.player_id);
+      var hasPoints = Object.keys(r.stats).some(function (k) { return typeof r.stats[k] === 'number' && r.stats[k] !== 0 && !/^(adp|pos_rank|rank|gp|gms_active)/.test(k); });
+      if (!idx.source && r.company) idx.source = String(r.company);
+      if (pos === 'DEF' || (!pos && /^[A-Za-z]{2,3}$/.test(String(r.player_id || '')))) {
+        if (team) { idx.def[team] = { stats: projectionToStats(r.stats, true), listed: hasPoints }; idx.count++; }
+        return;
+      }
+      var name = [pl.first_name, pl.last_name].filter(Boolean).join(' ');
+      if (!name) return;
+      var row = { name: name, team: team, pos: pos, stats: projectionToStats(r.stats, false), listed: hasPoints };
+      var n = norm(name);
+      idx.byKey[n + '|' + team] = row;
+      (idx.byName[n] = idx.byName[n] || []).push(row);
+      idx.count++;
+    });
+    return idx;
+  }
+
+  /** The projected stat line for a lineup slot, or null when the list has none. */
+  function projectedStats(idx, slot) {
+    if (!idx) return null;
+    if (kindOf(slot.pos) === 'DEF') { var d = idx.def[slot.team]; return d ? d.stats : null; }
+    var n = norm(slot.name); if (!n) return null;
+    var hit = idx.byKey[n + '|' + slot.team];
+    if (!hit) {
+      var same = idx.byName[n];
+      if (same && same.length === 1) hit = same[0];
+      else {
+        var keys = Object.keys(idx.byName).filter(function (k) { return sameName(k, n); });
+        var pool = []; keys.forEach(function (k) { pool = pool.concat(idx.byName[k]); });
+        var onTeam = pool.filter(function (r) { return r.team === slot.team; });
+        hit = onTeam.length === 1 ? onTeam[0] : (pool.length === 1 ? pool[0] : null);
+      }
+    }
+    return hit ? hit.stats : null;
+  }
+
+  // Normal curve, for the chance that a defense lands in each points-allowed tier.
+  function normCdf(x) {
+    var t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989422804 * Math.exp(-x * x / 2);
+    var p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return x > 0 ? 1 - p : p;
+  }
+  var PA_SPREAD = 10; // typical game-to-game spread of points allowed around the projection
+  /** Expected points-allowed score when the final total is only known as a projected average. */
+  function expectedPaPoints(mean, rules, spread) {
+    if (mean === null || mean === undefined || isNaN(mean)) return 0;
+    spread = spread || PA_SPREAD;
+    var tiers = rules.paTiers || DEFAULT_RULES.paTiers, lo = -Infinity, total = 0;
+    for (var i = 0; i < PA_TIER_MAX.length; i++) {
+      var hi = PA_TIER_MAX[i] === Infinity ? Infinity : PA_TIER_MAX[i] + 0.5;
+      var pLo = lo === -Infinity ? 0 : normCdf((lo - mean) / spread), pHi = hi === Infinity ? 1 : normCdf((hi - mean) / spread);
+      total += (Number(tiers[i]) || 0) * (pHi - pLo);
+      lo = hi;
+    }
+    return total;
+  }
+  /** Price a projected stat line with the league rules. */
+  function scoreProjection(kind, stats, rules) {
+    if (!stats) return 0;
+    if (kind !== 'DEF') return score(kind, stats, rules).total;
+    var noPa = {}; Object.keys(stats).forEach(function (k) { noPa[k] = k === 'pa' ? null : stats[k]; });
+    return score('DEF', noPa, rules).total + expectedPaPoints(stats.pa, rules);
+  }
+  /** Share of a game still to be played, from the scoreboard clock (1 before kickoff, 0 at the end). */
+  function shareRemaining(game) {
+    if (!game || game.state === 'pre') return 1;
+    if (game.state !== 'in') return 0;
+    var period = Number(game.period) || 1, clock = Number(game.clock) || 0;
+    if (period > 4) return 0;
+    return Math.max(0, Math.min(1, ((4 - period) * 900 + Math.min(900, clock)) / 3600));
+  }
+  /**
+   * Projected final points for a slot. Before kickoff: the projection. During the game: points so far plus the
+   * projection for the time left. Afterwards: the actual points. Returns null when a projection is needed but missing.
+   */
+  function projectedFinal(kind, ev, proj, game, rules) {
+    var share = shareRemaining(game);
+    if (share === 0) return ev.total;
+    if (!proj) return (game && game.state === 'in') ? ev.total : null;
+    if (share === 1) {
+      // Before kickoff a hand-typed stat replaces that one number in the projected line.
+      var line = {}; Object.keys(proj).forEach(function (k) { line[k] = proj[k]; });
+      (ev.overridden || []).forEach(function (k) { line[k] = ev.stats[k]; });
+      return scoreProjection(kind, line, rules);
+    }
+    if (kind !== 'DEF') return ev.total + share * scoreProjection(kind, proj, rules);
+    // Defense in progress: other scoring continues at the projected rate; points allowed are re-estimated for the final whistle.
+    var paNow = paPoints(ev.stats.pa, rules), rest = {};
+    Object.keys(proj).forEach(function (k) { rest[k] = k === 'pa' ? null : proj[k]; });
+    var finalPa = (Number(ev.stats.pa) || 0) + share * (Number(proj.pa) || 0);
+    var paLater = expectedPaPoints(finalPa, rules, Math.max(1, PA_SPREAD * Math.sqrt(share))); // less time left, less spread
+    return (ev.total - paNow) + share * score('DEF', rest, rules).total + paLater;
+  }
+
+  root.TEAMS = TEAMS;
+  root.teamAbbr = teamAbbr;
+  root.teamInfo = teamInfo;
+  root.norm = norm;
+  root.sameName = sameName;
+  root.abbrMatchesName = abbrMatchesName;
+  root.DEFAULT_RULES = DEFAULT_RULES;
+  root.PA_TIER_LABELS = PA_TIER_LABELS;
+  root.OFF_STATS = OFF_STATS;
+  root.K_STATS = K_STATS;
+  root.DEF_STATS = DEF_STATS;
+  root.statDefs = statDefs;
+  root.kindOf = kindOf;
+  root.paPoints = paPoints;
+  root.score = score;
+  root.emptyStats = emptyStats;
+  root.parseScoreboard = parseScoreboard;
+  root.parseSummary = parseSummary;
+  root.findAthlete = findAthlete;
+  root.playerStats = playerStats;
+  root.defenseStats = defenseStats;
+  root.evalSlot = evalSlot;
+  root.allowedPositions = allowedPositions;
+  root.parsePlayers = parsePlayers;
+  root.suggestPlayers = suggestPlayers;
+  root.checkPlayer = checkPlayer;
+  root.suggestTeams = suggestTeams;
+  root.parseProjections = parseProjections;
+  root.projectedStats = projectedStats;
+  root.scoreProjection = scoreProjection;
+  root.expectedPaPoints = expectedPaPoints;
+  root.shareRemaining = shareRemaining;
+  root.projectedFinal = projectedFinal;
+  root.defenseTeam = defenseTeam;
+})(typeof module !== 'undefined' && module.exports ? module.exports : (window.FFCore = {}));
+
+</script>
+<script>
+/* Last season's championship lineups, as typed in "Championship Game - 2025.xlsx" (spellings left as entered). */
+(function (root) {
+  function s(name, team) { return { name: name, team: team, ov: {} }; }
+  function b(pos, name, team) { return { pos: pos, name: name, team: team, ov: {} }; }
+  root.season = 2025;
+  root.week = 17;
+  // Starters are in the league's fixed order: QB, RB, RB, WR, WR, TE, FLEX, K, DEF.
+  root.v = 3;
+  root.sides = [
+    { manager: 'Justin Johnston',
+      starters: [s('Tyler Shough', 'NO'), s('Jahmyr Gibbs', 'DET'), s('Omarion Hampton', 'LAC'), s('Drake London', 'ATL'), s('Tee Higgins', 'CIN'),
+        s('Taysom Hill', 'NO'), s('Treveyon Henderson', 'NE'), s('Brandon Aubrey', 'DAL'), s('', 'DEN')],
+      bench: [b('QB', 'Lamar Jackson', 'BAL'), b('RB', 'Rico Dowdle', 'CAR'), b('', '', ''), b('', '', ''), b('', '', ''), b('', '', '')] },
+    { manager: 'Jerin Frey',
+      starters: [s('Matthew Stafford', 'LAR'), s('Breece Hall', 'NYJ'), s('Chase Brown', 'CIN'), s("Ja'Marr Chase", 'CIN'), s('Zay Flowers', 'BAL'),
+        s('Kyle Pitts', 'ATL'), s("De'Von Achane", 'MIA'), s('Eddy Pinerio', 'SF'), s('', 'NE')],
+      bench: [b('TE', 'Hunter Henry', 'NE'), b('WR', 'Emeke Egbuka', 'TB'), b('WR', 'Ricky Pearsall', 'SF'), b('RB', 'Kimani Vidal', 'LAC'), b('RB', 'Blake Corum', 'LAR'), b('DEF', '', 'LAR')] }
+  ];
+})(typeof module !== 'undefined' && module.exports ? module.exports : (window.FFExample = {}));
+
+</script>
+<script>
+/* NFL offensive players and kickers on a roster, from the public nflverse roster file. */
+(function (root) {
+  root.season = 2026;
+  root.throughWeek = 13;
+  root.data = "A.J. Brown|WR|NE|1;A.J. Henning|WR|MIA|2;Aaron Jones|RB|MIN|0;Adam Prentice|RB|DEN|0;Adam Randall|RB|BAL|0;Adam Trautman|TE|DEN|0;Adonai Mitchell|WR|NYJ|0;Ahmani Marshall|RB|CAR|2;Aidan O'Connell|QB|LV|0;AJ Barner|TE|SEA|0;AJ Dillon|RB|PHI|0;Al-Jay Henderson|RB|NYJ|2;Alec Ingold|RB|LAC|1;Alec Pierce|WR|IND|1;Alex Bachman|WR|LAR|2;Alvin Kamara|RB|NO|0;Amar Johnson|RB|LAC|0;Ameer Abdullah|RB|JAX|0;Amon-Ra St. Brown|WR|DET|0;Andre Szmyt|K|CLE|0;Andrei Iosivas|WR|CIN|0;Andrew Armstrong|WR|KC|0;Andrew Beck|RB|NYJ|0;Andrew Ogletree|TE|IND|0;Andy Borregales|K|NE|0;Andy Dalton|QB|ATL|0;Anthony Gould|WR|IND|0;Anthony Richardson|QB|IND|0;Anthony Smith|WR|DAL|2;Anthony Tyus III|RB|CAR|0;Antonio Williams|WR|WSH|0;Antwane Wells Jr.|WR|ATL|2;Arian Smith|WR|NYJ|1;Ashton Dulin|WR|IND|0;Ashton Jeanty|RB|LV|0;Athan Kaliakmanis|QB|WSH|0;Audric Estime|RB|NO|0;Austin Ekeler|RB|WSH|0;Austin Hooper|TE|ATL|0;Austin Trammell|WR|JAX|2;Baker Mayfield|QB|TB|0;Bam Knight|RB|ARI|0;Barion Brown|WR|NO|0;Bauer Sharp|TE|TB|0;Beaux Collins|WR|ATL|0;Behren Morton|QB|NE|0;Ben Sims|TE|SEA|2;Ben Sinnott|TE|WSH|0;Ben Skowronek|WR|PIT|1;Ben VanSumeren|RB|KC|1;Ben Yurosek|TE|MIN|0;Bhayshul Tuten|RB|JAX|0;Bijan Robinson|RB|ATL|0;Blake Corum|RB|LAR|0;Blake Grupe|K|LAR|1;Blake Whiteheart|TE|CLE|0;Bo Melton|WR|GB|0;Bo Nix|QB|DEN|0;Brady Boyd|WR|MIA|2;Brady Cook|QB|MIA|0;Brady Russell|RB|SEA|0;Braelon Allen|RB|NYJ|0;Brandin Cooks|WR|SF|2;Brandon Aiyuk|WR|WSH|2;Brandon Aubrey|K|DAL|0;Brandon Johnson|WR|PIT|2;Brandon McManus|K|LAR|0;Brandon Smith|WR|PIT|2;Brashard Smith|RB|KC|1;Braxton Berrios|WR|NYG|1;Brayden Willis|TE|SF|0;Breece Hall|RB|NYJ|0;Brenden Bates|TE|JAX|2;Brenen Thompson|WR|LAC|1;Brennan Presley|WR|LAR|0;Brenton Strange|TE|JAX|0;Brett Rypien|QB|LV|2;Brevin Jordan|TE|HOU|0;Brevyn Spann-Ford|TE|DAL|0;Brian Robinson|RB|ATL|1;Brian Thomas Jr.|WR|JAX|0;Britain Covey|WR|PHI|0;British Brooks|RB|HOU|1;Brittain Brown|RB|CHI|1;Brock Bowers|TE|LV|0;Brock Lampe|RB|BUF|2;Brock Purdy|QB|SF|0;Brock Wright|TE|DET|0;Bryce Lance|WR|NO|0;Bryce Oliver|WR|HOU|2;Bryce Young|QB|CAR|0;Brycen Tremayne|WR|CAR|0;Bub Means|WR|ARI|2;Bucky Irving|RB|TB|0;C.J. Stroud|QB|HOU|0;C.J. Williams|WR|JAX|0;Cade Klubnik|QB|NYJ|0;Cade Otton|TE|TB|0;Cade Stover|TE|HOU|0;Caden Prieskorn|TE|CIN|2;Cairo Santos|K|CHI|0;Caleb Douglas|WR|MIA|0;Caleb Lohner|TE|DEN|1;Caleb Williams|QB|CHI|0;Calvin Austin III|WR|NYG|1;Calvin Ridley|WR|TEN|0;Cam Grandy|TE|CIN|0;Cam Little|K|JAX|0;Cam Miller|QB|GB|2;Cam Skattebo|RB|NYG|0;Cam Ward|QB|TEN|0;Camden Brown|WR|DAL|0;Cameron Dicker|K|LAC|0;Cameron Latu|TE|NE|0;Cameron Ross|WR|KC|2;Carlos Washington|RB|MIA|2;Carnell Tate|WR|TEN|0;Carsen Ryan|TE|CLE|0;Carson Beck|QB|ARI|0;Carson Towt|TE|IND|1;Carson Wentz|QB|MIN|0;Carter Bradley|QB|JAX|2;Carter Runyon|TE|LV|0;Case Keenum|QB|CHI|0;Casey Washington|WR|CAR|2;Cedric Tillman|WR|NO|2;CeeDee Lamb|WR|DAL|0;Chad Ryland|K|ARI|0;Chandler Brayboy|WR|NE|2;Charlie Jones|WR|NYG|2;Charlie Kolar|TE|LAC|0;Charlie Smyth|K|NO|0;Charlie Woerner|TE|ATL|0;Chase Brown|RB|CIN|0;Chase McLaughlin|K|TB|0;Chig Okonkwo|TE|WSH|0;Chimere Dike|WR|TEN|1;Chip Trayanum|RB|NYJ|1;Chris Bell|WR|MIA|0;Chris Blair|WR|ATL|0;Chris Boswell|K|PIT|0;Chris Brazzell II|WR|CAR|1;Chris Brooks|RB|GB|0;Chris Godwin Jr.|WR|TB|0;Chris Manhertz|TE|NYG|0;Chris Moore|WR|BAL|2;Chris Olave|WR|NO|0;Chris Rodriguez Jr.|RB|JAX|0;Christian Kirk|WR|SF|1;Christian McCaffrey|RB|SF|0;Christian Watson|WR|GB|0;Chuba Hubbard|RB|CAR|0;CJ Daniels|WR|LAR|0;CJ Dippre|TE|TB|2;CJ Donaldson|RB|NO|0;Clayton Tune|QB|BUF|2;Cody Schrader|RB|DEN|2;Cody White|WR|MIN|0;Colbie Young|WR|CIN|0;Colby Parkinson|TE|LAR|0;Cole Burgess|WR|PIT|1;Cole Kmet|TE|CHI|1;Cole Payton|QB|PHI|0;Cole Turner|TE|MIA|1;Coleman Owen|WR|GB|2;Colson Yankoff|TE|WSH|0;Colston Loveland|TE|CHI|0;Connor Heyward|RB|LV|0;Cooper Kupp|WR|SEA|0;Corey Kiner|RB|NE|0;Courtland Sutton|WR|DEN|0;Craig Reynolds|RB|TB|2;Cyrus Allen|WR|KC|0;D'Andre Swift|RB|CHI|0;D.J. Montgomery|WR|IND|1;Dak Prescott|QB|DAL|0;Dalen Cambre|WR|NYG|2;Dallas Goedert|TE|PHI|0;Dallen Bentley|TE|DEN|0;Dalton Kincaid|TE|BUF|0;Dalton Schultz|TE|HOU|0;Dameon Pierce|RB|CHI|2;Damon Bankston|RB|MIN|2;Dan Villari|TE|LAR|2;Dane Key|WR|DEN|2;Daniel Bellinger|TE|TEN|0;Daniel Carlson|K|MIA|0;Daniel Jones|QB|ATL|2;Daniel Sobkowicz|WR|HOU|2;Dare Ogunbowale|RB|HOU|2;Dareke Young|WR|LV|0;Darius Cooper|WR|PHI|0;Darnell Mooney|WR|NYG|0;Darnell Washington|TE|PIT|0;Darren Waller|TE|CAR|0;Davante Adams|WR|LAR|1;David Martin-Robinson|TE|TEN|0;David Montgomery|RB|HOU|0;David Moore|WR|CAR|2;David Njoku|TE|LAC|0;David Sills|WR|TB|2;Davis Allen|TE|LAR|1;Davis Mills|QB|HOU|0;Davon Booth|RB|IND|0;Dawson Knox|TE|BUF|0;Dayton Wade|WR|MIN|2;De'Von Achane|RB|MIA|1;De'Zhaun Stribling|WR|SF|1;Dean Connors|RB|LAR|1;Dean Patterson IV|WR|TB|2;DeAndre Carter|WR|DET|0;Dee Eskridge|WR|MIN|2;Deebo Samuel Sr.|WR|SF|0;DeeJay Dallas|RB|MIN|0;Deion Burks|WR|IND|0;Demarcus Robinson|WR|SF|0;DeMario Douglas|WR|NE|0;Demond Claiborne|RB|MIN|1;Denzel Boston|WR|CLE|0;Derius Davis|WR|LAC|0;Derrick Henry|RB|BAL|0;Deshaun Watson|QB|CLE|1;Devaughn Vele|WR|NO|0;Deven Thompkins|WR|LV|2;Devin Culp|TE|MIN|2;Devin Neal|RB|WSH|2;Devin Singletary|RB|NYG|0;DeVonta Smith|WR|PHI|0;Devontez Walker|WR|BAL|0;Dillon Bell|WR|CLE|0;Dillon Gabriel|QB|CLE|0;DJ Giddens|RB|IND|0;DJ Herman|RB|MIA|0;DJ Moore|WR|BUF|0;DJ Uiagalelei|QB|LAC|0;DK Metcalf|WR|PIT|0;Dohnte Meyers|WR|CIN|0;Dominic Lovett|WR|DET|2;Dominic Zvada|K|NYG|0;Dont'e Thornton Jr.|WR|LV|0;Dontae Fleming|WR|NYG|2;Dontayvion Wicks|WR|PHI|1;Drake Dabney|TE|GB|2;Drake London|WR|ATL|0;Drake Maye|QB|NE|0;Drew Allar|QB|PIT|0;Drew Lock|QB|SEA|1;Drew Sample|TE|CIN|0;Drew Stevens|K|WSH|0;Durham Smythe|TE|BAL|1;Dyami Brown|WR|WSH|0;Dylan Drummond|WR|ATL|2;Dylan Laube|RB|LV|0;Dylan Sampson|RB|CLE|0;E.J. Jenkins|TE|ATL|2;Easton Stick|QB|TB|0;Eddy Pineiro|K|SF|0;Efton Chism III|WR|NE|0;Eli Heidenreich|RB|PIT|0;Eli Raridon|TE|NE|0;Eli Stowers|TE|PHI|0;Elic Ayomanor|WR|TEN|0;Elijah Arroyo|TE|SEA|1;Elijah Higgins|TE|ARI|0;Elijah Moore|WR|PHI|0;Elijah Sarratt|WR|BAL|0;Emanuel Wilson|RB|SEA|0;Emari Demercado|RB|HOU|0;Emeka Egbuka|WR|TB|0;Emmanuel Henderson Jr.|WR|SEA|2;Emmett Johnson|RB|KC|0;Eric Gray|RB|IND|2;Eric Rivers Jr.|WR|TB|2;Eric Saubert|TE|SEA|0;Erick All|TE|CIN|1;Erik Ezukanma|WR|PHI|2;Evan Engram|TE|DEN|0;Evan Hull|RB|ARI|0;Evan McPherson|K|CIN|0;Feleipe Franks|TE|CAR|0;Fernando Mendoza|QB|LV|0;Foster Moreau|TE|HOU|0;Frank Gore Jr.|RB|BUF|2;Gage Larvadain|WR|BAL|0;Gardner Minshew|QB|ARI|1;Garrett Greene|WR|TB|2;Garrett Nussmeier|QB|KC|0;Garrett Wilson|WR|NYJ|0;Gavin Bartholomew|TE|MIN|0;Geno Smith|QB|NYJ|0;George Holani|RB|SEA|1;George Kittle|TE|SF|0;George Pickens|WR|DAL|0;Germie Bernard|WR|PIT|0;Graham Mertz|QB|HOU|1;Grant Calcaterra|TE|PHI|0;Grant Finley|RB|NYG|2;Greg Dortch|WR|BUF|0;Greg Dulcich|TE|MIA|0;Gregory Desrosiers|RB|NYG|0;Gunnar Helm|TE|TEN|0;Gunner Olszewski|WR|NYG|1;Harold Fannin Jr.|TE|CLE|0;Harrison Bryant|TE|IND|2;Harrison Butker|K|KC|0;Harrison Wallace III|WR|ARI|0;Hassan Haskins|RB|CLE|2;Hayden Large|TE|CHI|1;Hayden Rucci|TE|PHI|2;Haynes King|QB|CAR|0;Hendon Hooker|QB|TEN|2;Hunter Henry|TE|NE|0;Hunter Long|TE|ARI|0;Hunter Luepke|RB|DAL|0;Ian Thomas|TE|LV|0;Ian Wheeler|RB|LAC|2;Irvin Charles|WR|SEA|0;Isaac Guerendo|RB|SF|1;Isaac TeSlaa|WR|DET|0;Isaiah Bond|WR|CLE|0;Isaiah Davis|RB|NYJ|0;Isaiah Hodgins|WR|PIT|2;Isaiah Likely|TE|NYG|0;Isaiah Neyor|WR|GB|2;Isaiah Williams|WR|NYJ|0;Isiah Pacheco|RB|DET|1;Israel Abanikanda|RB|DAL|2;J'Mari Taylor|RB|JAX|2;J. Michael Sturdivant|WR|GB|0;J.J. McCarthy|QB|NYG|0;Ja'Kobi Lane|WR|BAL|0;Ja'Marr Chase|WR|CIN|0;Ja'Mori Maclin|WR|BUF|2;Ja'Seem Reed|WR|CAR|2;Ja'Tavion Sanders|TE|CAR|0;Jabari Small|RB|DET|2;Jacardia Wright|RB|SEA|2;Jack Bech|WR|LV|0;Jack Endries|TE|CIN|0;Jack Stoll|TE|LAR|0;Jack Strand|QB|ATL|0;Jack Westover|TE|WSH|2;Jackson Hawes|TE|BUF|0;Jackson Meeks|TE|DET|2;Jacob Cowing|WR|SF|0;Jacob De Jesus|WR|SEA|2;Jacob Saylors|RB|DET|0;Jacoby Brissett|QB|BAL|0;Jacory Croskey-Merritt|RB|WSH|0;Jadarian Price|RB|SEA|0;Jaden Bradley|WR|WSH|2;Jahan Dotson|WR|ATL|0;Jahdae Walker|WR|CHI|0;Jahmyr Gibbs|RB|DET|0;Jake Bates|K|DET|0;Jake Bobo|WR|SEA|1;Jake Briningstool|TE|KC|0;Jake Browning|QB|LAC|0;Jake Elliott|K|PHI|0;Jake Ferguson|TE|DAL|0;Jake Haener|QB|NYG|2;Jake Moody|K|ATL|0;Jake Tonges|TE|SF|1;Jakobi Meyers|WR|JAX|0;Jaleel McLaughlin|RB|LAC|0;Jalen Brooks|WR|ARI|1;Jalen Coker|WR|CAR|0;Jalen Cropper|WR|NO|2;Jalen Hurts|QB|PHI|1;Jalen McMillan|WR|TB|0;Jalen Milroe|QB|SEA|0;Jalen Nailor|WR|LV|0;Jalen Reagor|WR|MIA|0;Jalen Royals|WR|KC|1;Jalen Tolbert|WR|MIA|0;Jalin Hyatt|WR|NYG|0;Jalon Daniels|QB|TB|0;Jam Miller|RB|ATL|0;Jamaal Pritchett|WR|NYJ|2;Jamari Thrash|WR|TEN|2;Jameis Winston|QB|NYG|0;James Conner|RB|ARI|1;James Cook|RB|BUF|0;James Mitchell|TE|DAL|0;James Proche|WR|TEN|2;Jameson Williams|WR|DET|0;Jared Goff|QB|DET|0;Jared Wayne|WR|MIA|0;Jared Wiley|TE|KC|1;Jaren Kanak|TE|TEN|1;Jaret Patterson|RB|DEN|2;Jarrett Stidham|QB|DEN|0;Jashaun Corbin|RB|DAL|2;Jason Myers|K|SEA|0;Jason Sanders|K|NYJ|0;Javonte Williams|RB|DAL|0;Jawhar Jordan|RB|HOU|2;Jaxon Smith-Njigba|WR|SEA|0;Jaxson Dart|QB|NYG|1;Jayden Daniels|QB|WSH|0;Jayden Higgins|WR|HOU|1;Jayden Reed|WR|GB|1;Jaydn Ott|RB|KC|0;Jaydon Blue|RB|PHI|2;Jaylen Waddle|WR|DEN|0;Jaylen Warren|RB|PIT|0;Jaylen Wright|RB|MIA|0;Jaylin Lane|WR|WSH|1;Jaylin Noel|WR|HOU|1;Jeff Caldwell|WR|KC|1;Jelani Woods|TE|NYJ|0;Jeremiyah Love|RB|ARI|1;Jeremy McNichols|RB|WSH|1;Jeremy Ruckert|TE|NYJ|0;Jermar Jefferson|RB|ARI|2;Jerome Ford|RB|ARI|0;Jerry Jeudy|WR|CLE|0;Jeshaun Jones|WR|MIN|0;Jimmy Holiday|WR|KC|1;Jimmy Horn Jr.|WR|CLE|0;Joe Burrow|QB|CIN|0;Joe Fagnano|QB|BAL|0;Joe Flacco|QB|CIN|0;Joe Milton III|QB|PHI|0;Joe Royer|TE|CLE|1;Joel Wilson|TE|TEN|2;Joey Aguilar|QB|ARI|0;Joey Slye|K|TEN|0;John Bates|TE|WSH|0;John FitzPatrick|TE|KC|0;John Metchie III|WR|CAR|0;John Michael Gyllenborg|TE|KC|1;Johnny Mundt|TE|PHI|0;Johnny Wilson|WR|PHI|1;Jonah Coleman|RB|DEN|0;Jonathan Mingo|WR|DAL|0;Jonathan Taylor|RB|IND|0;Jonathon Brooks|RB|CAR|0;Jonnu Smith|TE|GB|0;Jordan Addison|WR|MIN|0;Jordan Hudson|WR|DAL|2;Jordan James|RB|SF|0;Jordan Love|QB|GB|0;Jordan Mason|RB|MIN|0;Jordan Moore|WR|CIN|2;Jordan Waters|RB|LAR|2;Jordan Watkins|WR|SF|0;Jordan Whittington|WR|LAR|1;Jordyn Tyson|WR|NO|0;Joseph Manjack|WR|NYJ|2;Josh Allen|QB|BUF|0;Josh Cameron|WR|JAX|0;Josh Cuevas|TE|BAL|0;Josh Downs|WR|KC|0;Josh Jacobs|RB|GB|0;Josh Johnson|QB|ARI|0;Josh Kelly|WR|HOU|0;Josh Oliver|TE|MIN|1;Josh Palmer|WR|BUF|1;Josh Whyle|TE|GB|1;Josh Williams|RB|TB|0;Joshua Dobbs|QB|DET|0;Joshua Karty|K|LAR|0;Joshua Simon|TE|CAR|2;Josiah Deguara|TE|SF|2;JP Richardson|WR|CHI|2;Julian Hill|TE|NE|1;Julius Chestnut|RB|TEN|0;Justice Hill|RB|BAL|0;Justin Fields|QB|KC|0;Justin Herbert|QB|LAC|0;Justin Jefferson|WR|MIN|0;Justin Joly|TE|MIA|0;Justin Shorter|WR|PHI|2;Justin Tucker|K|KC|0;Justin Watson|WR|KC|2;Juwan Johnson|TE|NO|0;K.J. Osborn|WR|TEN|0;Ka'imi Fairbairn|K|HOU|0;Kaden Davis|WR|CHI|2;Kaden Wetjen|WR|PIT|0;Kaelon Black|RB|SF|0;Kaleb Johnson|RB|GB|0;Kalel Mullings|RB|TEN|2;Kalif Raymond|WR|CHI|0;Kameron Johnson|WR|TB|0;Kansei Matsuzawa|K|LV|2;KaVontae Turpin|WR|DAL|0;Kayshon Boutte|WR|HOU|0;Kaytron Allen|RB|MIA|0;KC Concepcion|WR|CLE|0;Ke'Shawn Williams|WR|ARI|0;KeAndre Lambert-Smith|WR|LAC|0;Keaton Mitchell|RB|LAC|0;Kedon Slovis|QB|ARI|0;Keenan Allen|WR|SF|0;Keleki Latu|TE|BUF|0;Kendall Milton|RB|CIN|2;Kendre Miller|RB|DAL|0;Kendrick Bourne|WR|ARI|1;Kendrick Law|WR|DET|1;Kene Nwangwu|RB|NYJ|0;Kenneth Walker III|RB|KC|0;Kenny Fletcher Jr.|TE|GB|2;Kenny Gainwell|RB|TB|1;Kenny Pickett|QB|CAR|0;Kentrel Bullock|RB|CIN|2;Kenyon Sadiq|TE|NYJ|0;Keon Coleman|WR|BUF|0;Kevin Austin Jr.|WR|NO|2;Kevin Coleman Jr.|WR|MIA|0;KhaDarel Hodge|WR|SF|2;Khalil Dinkins|TE|SF|2;Khalil Herbert|RB|ATL|0;Khalil Shakir|WR|BUF|0;Kimani Vidal|RB|LAC|0;Kirk Cousins|QB|MIN|0;Ko Kieft|TE|TB|0;Kolbe Katsis|WR|DEN|2;Konata Mumpfield|WR|LAR|0;Kurtis Rourke|QB|SF|0;Kyle Allen|QB|BUF|0;Kyle Dixon|WR|NE|2;Kyle Juszczyk|RB|SF|0;Kyle McCord|QB|MIA|0;Kyle Monangai|RB|CHI|0;Kyle Pitts|TE|ATL|0;Kyle Trask|QB|DAL|2;Kyle Williams|WR|NE|0;Kylen Granson|TE|TEN|0;Kyler Murray|QB|MIN|0;Kyren Williams|RB|LAR|0;Ladd McConkey|WR|LAC|0;LaJohntay Wester|WR|NYG|2;Lake McRee|TE|PIT|2;Lamar Jackson|QB|BAL|1;Lan Larison|RB|NE|0;Laquon Treadwell|WR|IND|0;LeQuint Allen Jr.|RB|JAX|0;Lew Nichols III|RB|PIT|0;Lewis Bond|WR|HOU|2;Lil'Jordan Humphrey|WR|DEN|0;Lucas Krull|TE|DEN|2;Lucas Scott|RB|BAL|2;Lucky Jackson|WR|DET|2;Luke Altmyer|QB|DET|2;Luke Farrell|TE|SF|0;Luke Grimm|WR|LAC|2;Luke McCaffrey|WR|WSH|0;Luke Musgrave|TE|GB|1;Luke Schoonmaker|TE|DAL|0;Luther Burden III|WR|CHI|0;Mac Jones|QB|SF|0;Mack Hollins|WR|NE|0;Makai Lemon|WR|PHI|0;Malachi Corley|WR|CLE|0;Malachi Fields|WR|NYG|0;Malik Benson|WR|LV|0;Malik Davis|RB|DAL|1;Malik McClain|WR|NYJ|0;Malik Nabers|WR|NYG|0;Malik Washington|WR|MIA|1;Malik Willis|QB|MIA|1;Marcus Mariota|QB|WSH|0;Mark Andrews|TE|BAL|0;Mark Redman|TE|GB|0;Marlin Klein|TE|HOU|0;Marquez Valdes-Scantling|WR|DAL|0;MarShawn Lloyd|RB|GB|0;Marvin Harrison Jr.|WR|HOU|0;Marvin Mims Jr.|WR|DEN|0;Mason Rudolph|QB|PIT|0;Mason Taylor|TE|NYJ|0;Mason Tipton|WR|NO|1;Matt Gay|K|LV|0;Matt Lauter|TE|NO|2;Matthew Caldwell|QB|LAR|1;Matthew Golden|WR|GB|0;Matthew Hibner|TE|BAL|0;Matthew Stafford|QB|LAR|0;Matthew Wright|K|TEN|0;Max Bredeson|RB|MIN|0;Max Brosmer|QB|MIN|0;Max Hurleman|WR|PIT|0;Max Klare|TE|LAR|0;Mecole Hardman|WR|IND|2;Michael Bandy|WR|DEN|2;Michael Briscoe|WR|MIN|2;Michael Burton|RB|CLE|1;Michael Carter|RB|TEN|2;Michael Mayer|TE|LV|0;Michael Penix Jr.|QB|ATL|0;Michael Pittman|WR|PIT|0;Michael Trigg|TE|DAL|2;Michael Wilson|WR|ARI|1;Michael Wortham|WR|JAX|2;Mike Evans|WR|SF|0;Mike Gesicki|TE|CIN|0;Mike Washington Jr.|RB|LV|0;Miles Kitselman|TE|DET|2;Mitchell Evans|TE|CAR|0;Mitchell Tinsley|WR|CIN|0;Mitchell Trubisky|QB|TEN|0;Mo Alie-Cox|TE|IND|1;Moliki Matavao|TE|NO|1;Montorie Foster Jr|WR|SEA|2;Myles Montgomery|RB|NE|1;Myles Price|WR|MIN|0;Nate Adkins|TE|DEN|0;Nate Boerkircher|TE|JAX|0;Nate Carter|RB|KC|2;Nicholas Singleton|RB|TEN|0;Nick DeGennaro|WR|WSH|0;Nick Kallerup|TE|SEA|0;Nick Mullens|QB|SEA|0;Nick Muse|TE|ATL|0;Nick Vannett|TE|BAL|0;Nick Westbrook-Ikhine|WR|IND|0;Nico Collins|WR|HOU|0;Nikko Remigio|WR|HOU|0;Nikola Kalinic|TE|CHI|1;Noah Fant|TE|NO|0;Noah Gray|TE|KC|0;Noah Thomas|WR|CIN|2;Noah Whittington|RB|HOU|2;Odell Beckham Jr.|WR|MIN|2;Olamide Zaccheaus|WR|ATL|0;Ollie Gordon II|RB|MIA|0;Omar Cooper Jr.|WR|NYJ|0;Omari Evans|WR|KC|2;Omarion Hampton|RB|LAC|0;Oronde Gadsden II|TE|LAC|0;Oscar Delp|TE|NO|0;Owen Wright|RB|LV|2;Parker Washington|WR|JAX|0;Pat Bryant|WR|DEN|0;Pat Freiermuth|TE|PIT|0;Patrick Gurd|TE|LV|2;Patrick Herbert|TE|LAC|2;Patrick Mahomes|QB|KC|0;Patrick Murtagh|TE|NO|2;Patrick Ricard|RB|NYG|0;Payne Durham|TE|TB|0;Pharaoh Brown|TE|IND|0;Phil Mafah|RB|NYG|0;Phillip Dorsett|WR|ARI|0;Pierre Strong|RB|GB|2;Princeton Fant|TE|DAL|1;Puka Nacua|WR|LAR|1;Qadir Ismail|TE|CHI|0;Quentin Johnston|WR|LAC|0;Quentin Moore|TE|WSH|2;Quentin Skinner|WR|PHI|2;Quez Watkins|WR|IND|0;Quincy Skinner Jr.|WR|GB|2;Quinn Ewers|QB|JAX|0;Quinshon Judkins|RB|CLE|0;Quintin Morris|TE|JAX|0;Rachaad White|RB|WSH|0;Raheim Sanders|RB|CLE|0;Rashee Rice|WR|KC|0;Rasheen Ali|RB|BAL|0;Rashid Shaheed|WR|SEA|0;Rashod Bateman|WR|BAL|0;Ray Davis|RB|BUF|0;Reggie Gilliam|RB|NE|0;Reggie Virgil|WR|ARI|0;Rhamondre Stevenson|RB|NE|0;Ricky Pearsall|WR|SF|1;Ricky White III|WR|SEA|2;Rico Dowdle|RB|PIT|0;Riley Leonard|QB|IND|0;Riley Nowakowski|RB|PIT|0;Riley Patterson|K|BAL|0;RJ Harvey|RB|DEN|0;Robbie Ouzts|RB|SEA|1;Robert Henry Jr.|RB|WSH|0;Robert Tonyan|TE|PIT|0;Roman Hemby|RB|LV|2;Roman Wilson|WR|PIT|0;Rome Odunze|WR|CHI|0;Romeo Doubs|WR|NE|0;Ronnie Bell|WR|ARI|2;Ronnie Rivers|RB|LAR|0;Roschon Johnson|RB|CHI|0;Ryan Fitzgerald|K|CAR|0;Ryan Flournoy|WR|DAL|0;Ryan Miller|WR|NE|2;Salvon Ahmed|RB|CHI|0;Sam Darnold|QB|SEA|0;Sam Ehlinger|QB|DEN|0;Sam Hartman|QB|WSH|2;Sam Howell|QB|DAL|0;Sam LaPorta|TE|DET|0;Sam Roush|TE|CHI|0;Samaje Perine|RB|CIN|0;Samori Toure|WR|IND|2;Saquon Barkley|RB|PHI|0;Savion Williams|WR|GB|0;Scott Matlock|RB|LAC|0;Scott Miller|WR|CHI|2;Sean Clifford|QB|CIN|0;Sean McKeon|TE|IND|2;Sean Tucker|RB|TB|0;Seth McGowan|RB|IND|0;Seydou Traore|TE|MIA|0;Shane Buechele|QB|IND|0;Shawn Bowman|TE|ARI|2;Shedeur Sanders|QB|CLE|0;Simi Fehoko|WR|ARI|0;Sincere McCormick|RB|SF|2;Sione Vaki|RB|DET|0;Skylar Thompson|QB|BAL|1;Skyler Bell|WR|BUF|0;Skyy Moore|WR|GB|0;Spencer Rattler|QB|NO|0;Spencer Shrader|K|IND|0;Stefon Diggs|WR|WSH|0;Stephen Carlson|TE|CHI|0;Stephen Gosnell|WR|BUF|2;Sterling Shepard|WR|NYJ|2;Stetson Bennett|QB|LAR|0;Stone Smartt|TE|NO|2;T.J. Hockenson|TE|MIN|0;Tahj Brooks|RB|CIN|0;Tai Felton|WR|MIN|0;Tank Bigsby|RB|PHI|1;Tank Dell|WR|HOU|0;Tanner Arkin|TE|NE|2;Tanner Conner|TE|NE|2;Tanner Hudson|TE|CIN|1;Tanner Koziol|TE|JAX|0;Tanner McKee|QB|PHI|0;Tay Martin|WR|DET|0;Taylen Green|QB|CLE|0;Teagan Quitoriano|TE|ARI|0;Ted Hurst III|WR|TB|0;Tee Higgins|WR|CIN|0;Tejhaun Palmer|WR|LAC|2;Terrance Ferguson|TE|LAR|1;Terrell Jennings|RB|NE|2;Terry McLaurin|WR|WSH|1;Tetairoa McMillan|WR|CAR|0;Tez Johnson|WR|TB|0;Theo Johnson|TE|NYG|0;Theo Wease Jr.|WR|LAC|0;Thomas Fidone II|TE|NYG|0;Thomas Gordon|TE|DET|2;Thomas Odukoya|TE|KC|2;Thomas Yassmin|TE|GB|1;Tim Jones|WR|JAX|2;Tim Patrick|WR|NYJ|0;Tip Reiman|TE|ARI|1;Tom Kennedy|WR|DET|1;Tommy DeVito|QB|NE|0;Tommy Tremble|TE|CAR|0;Tony Pollard|RB|TEN|0;Tory Horton|WR|SEA|0;Travis Etienne|RB|NO|0;Travis Homer|RB|PIT|0;Travis Hunter|WR|JAX|0;Travis Kelce|TE|KC|0;Tre Harris|WR|LAC|0;Tre Tucker|WR|LV|0;Tre Watson|TE|MIA|2;Trebor Pena|WR|JAX|2;Trent Sherfield|WR|BUF|2;TreVeyon Henderson|RB|NE|1;Trevor Etienne|RB|CAR|0;Trevor Lawrence|QB|JAX|0;Trey Benson|RB|ARI|1;Trey Lance|QB|LAC|1;Trey McBride|TE|ARI|0;Trey Sermon|RB|ATL|1;Trey Smack|K|GB|0;Treylon Burks|WR|WSH|0;Treyton Welch|TE|NO|2;Troy Franklin|WR|DEN|0;Tucker Kraft|TE|GB|0;Tutu Atwell|WR|LAR|0;Ty Chandler|RB|NO|1;Ty Johnson|RB|BUF|0;Ty Pezza|WR|BAL|2;Ty Simpson|QB|LAR|0;Tyjae Spears|RB|TEN|1;Tylan Wallace|WR|CLE|0;Tyler Allgeier|RB|ARI|0;Tyler Badie|RB|DEN|0;Tyler Bass|K|BUF|0;Tyler Conklin|TE|DET|0;Tyler Goodson|RB|DAL|1;Tyler Higbee|TE|LAR|0;Tyler Huntley|QB|BAL|1;Tyler Loop|K|BAL|1;Tyler Scott|WR|LAR|2;Tyler Shough|QB|NO|0;Tyler Warren|TE|IND|0;Tyquan Thornton|WR|KC|1;Tyrell Shavers|WR|BUF|0;Tyren Montgomery|WR|TEN|2;Tyrod Taylor|QB|GB|0;Tyrone Tracy Jr.|RB|NYG|1;Tyson Bagent|QB|CHI|0;Van Jefferson|WR|WSH|0;Velus Jones Jr.|RB|SEA|0;Vinny Anthony II|WR|ATL|2;Wan'Dale Robinson|WR|TEN|1;Wesley Grimes|WR|SF|2;Wil Lutz|K|DEN|0;Will Howard|QB|PIT|0;Will Kacmarek|TE|MIA|0;Will Levis|QB|NYJ|2;Will Mallory|TE|IND|0;Will Pauling|WR|SF|2;Will Reichard|K|MIN|0;Will Sheppard|WR|MIA|2;Will Shipley|RB|PHI|0;Woody Marks|RB|HOU|0;Xavier Gipson|WR|NYG|0;Xavier Guillory|WR|CLE|2;Xavier Hutchinson|WR|HOU|0;Xavier Legette|WR|CAR|1;Xavier Restrepo|WR|TEN|0;Xavier Smith|WR|LAR|0;Xavier Worthy|WR|KC|0;Zach Charbonnet|RB|SEA|0;Zach Ertz|TE|PHI|0;Zach Wilson|QB|NO|0;Zachariah Branch|WR|ATL|0;Zaire Mitchell-Paden|TE|CLE|0;Zamir White|RB|NO|2;Zavier Scott|RB|CHI|1;Zavion Thomas|WR|CHI|0;Zay Flowers|WR|BAL|0;Zay Jones|WR|ARI|2";
+})(typeof module !== 'undefined' && module.exports ? module.exports : (window.FFPlayers = {}));
+
+</script>
+<script src="./firebase-config.js"></script>
+<script>
+/* Firestore sync for the championship card.
+ *
+ * Dormant unless the page is served alongside a firebase-config.js that sets
+ * window.FFCONFIG. The downloaded single-file card never has one, so the file
+ * route is completely unaffected by anything in here.
+ *
+ * Everything below talks to Firestore through the modular SDK loaded from
+ * Google's CDN at run time, so the offline card stays the size it is.
+ */
+(function (W) {
+  'use strict';
+
+  var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  var S = {
+    on: false,          // sync is live
+    mid: '',            // matchup id
+    role: 'view',       // 'commish' | 'team' | 'view'
+    side: -1,           // which side this browser may edit, if any
+    uid: '',
+    err: '',
+    fb: null            // { app, db, auth, fns… }
+  };
+
+  var MID_LEN = 8, KEY_LEN = 10;
+  // Alphabet with no l, o, 0 or 1, so a code can be read aloud or typed from a text.
+  function rand(n) {
+    var a = new Uint8Array(n || 16), s = '';
+    (W.crypto || W.msCrypto).getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += 'abcdefghijkmnpqrstuvwxyz23456789'[a[i] % 32];
+    return s;
+  }
+
+  // ---- loading the SDK -----------------------------------------------------
+
+  function load() {
+    // A test harness can stand in for Firestore by setting window.FFTESTDB.
+    // Nothing in the shipped page ever sets it.
+    if (W.FFTESTDB) return Promise.resolve(W.FFTESTDB);
+    return Promise.all([
+      import(SDK + 'firebase-app.js'),
+      import(SDK + 'firebase-firestore.js'),
+      import(SDK + 'firebase-auth.js')
+    ]).then(function (m) {
+      var app = m[0], fs = m[1], au = m[2];
+      var a = app.initializeApp(W.FFCONFIG.firebase);
+      return {
+        app: a,
+        db: fs.getFirestore(a),
+        auth: au.getAuth(a),
+        fs: fs,
+        au: au
+      };
+    });
+  }
+
+  // ---- paths ---------------------------------------------------------------
+
+  function P(fb, parts) { return fb.fs.doc.apply(null, [fb.db].concat(parts)); }
+  function mDoc(fb, mid) { return P(fb, ['matchups', mid]); }
+  function sDoc(fb, mid, i) { return P(fb, ['matchups', mid, 'sides', String(i)]); }
+  function fDoc(fb, mid) { return P(fb, ['matchups', mid, 'feed', 'live']); }
+  function cDoc(fb, mid, who) { return P(fb, ['matchups', mid, 'claims', String(who)]); }
+  function kDoc(fb, mid) { return P(fb, ['matchups', mid, 'private', 'keys']); }
+
+  // ---- public API ----------------------------------------------------------
+
+  var API = {
+    state: S,
+
+    /* Is this page wired to a Firebase project at all? */
+    configured: function () {
+      return !!(W.FFCONFIG && W.FFCONFIG.firebase && W.FFCONFIG.firebase.projectId);
+    },
+
+    /* Sign in anonymously and note our uid. Safe to call more than once. */
+    start: function () {
+      if (!API.configured()) return Promise.resolve(false);
+      if (S.fb) return Promise.resolve(true);
+      return load().then(function (fb) {
+        S.fb = fb;
+        return fb.au.signInAnonymously(fb.auth);
+      }).then(function (cred) {
+        S.uid = cred.user.uid;
+        S.on = true;
+        return true;
+      }).catch(function (e) {
+        S.err = String(e && e.message || e);
+        S.on = false;
+        return false;
+      });
+    },
+
+    /* Commissioner: create a matchup from the card's current state.
+       Returns the three secret keys — these are shown once and never again. */
+    create: function (state) {
+      var fb = S.fb, mid = rand(MID_LEN);
+      var keys = { k_0: rand(KEY_LEN), k_1: rand(KEY_LEN), k_owner: rand(KEY_LEN) };
+      var meta = {
+        season: state.season, week: state.week, status: 'open',
+        ownerUid: S.uid, commishEmail: state.email || '',
+        rules: state.rules, updatedAt: Date.now()
+      };
+      return fb.fs.setDoc(mDoc(fb, mid), meta)
+        .then(function () { return fb.fs.setDoc(kDoc(fb, mid), keys); })
+        .then(function () { return fb.fs.setDoc(cDoc(fb, mid, 'owner'), { uid: S.uid, key: keys.k_owner, at: Date.now() }); })
+        .then(function () {
+          return Promise.all([0, 1].map(function (i) {
+            return fb.fs.setDoc(sDoc(fb, mid, i), sidePayload(state.sides[i]));
+          }));
+        })
+        .then(function () { S.mid = mid; S.role = 'commish'; return { mid: mid, keys: keys }; });
+    },
+
+    /* Anyone: open a matchup. A key, if present, is spent to claim a side or
+       to take the commissioner's role back on a new browser. */
+    open: function (mid, who, key) {
+      var fb = S.fb;
+      S.mid = mid;
+      var step = Promise.resolve();
+      if (key && who !== undefined && who !== '') {
+        step = fb.fs.setDoc(cDoc(fb, mid, who), { uid: S.uid, key: key, at: Date.now() })
+          .then(function () {
+            if (who === 'owner') { S.role = 'commish'; return fb.fs.updateDoc(mDoc(fb, mid), { ownerUid: S.uid }); }
+            S.role = 'team'; S.side = Number(who);
+          })
+          .catch(function (e) {
+            // A refused claim is not fatal: it usually means someone else holds
+            // this side. Fall back to read-only and say so.
+            S.err = 'That link could not be claimed — someone may already be using it.';
+            S.role = 'view';
+          });
+      }
+      return step.then(function () { return API.whoAmI(mid); });
+    },
+
+    /* Work out what this browser is allowed to do, without trusting the URL.
+       A claim we cannot read is proven by trying a harmless write. */
+    whoAmI: function (mid) {
+      var fb = S.fb;
+      return fb.fs.getDoc(mDoc(fb, mid)).then(function (snap) {
+        if (!snap.exists()) throw new Error('No matchup at that address.');
+        var m = snap.data();
+        if (m.ownerUid === S.uid) { S.role = 'commish'; S.side = -1; }
+        return { role: S.role, side: S.side, meta: m };
+      });
+    },
+
+    /* Live updates. cb gets { meta, sides, feed } whenever anything changes. */
+    watch: function (mid, cb) {
+      var fb = S.fb, bag = { meta: null, sides: [null, null], feed: null };
+      function ping() { cb(bag); }
+      var stop = [
+        fb.fs.onSnapshot(mDoc(fb, mid), function (s) { bag.meta = s.data() || null; ping(); }),
+        fb.fs.onSnapshot(sDoc(fb, mid, 0), function (s) { bag.sides[0] = s.data() || null; ping(); }),
+        fb.fs.onSnapshot(sDoc(fb, mid, 1), function (s) { bag.sides[1] = s.data() || null; ping(); }),
+        fb.fs.onSnapshot(fDoc(fb, mid), function (s) { bag.feed = s.data() || null; ping(); })
+      ];
+      return function () { stop.forEach(function (f) { try { f(); } catch (e) {} }); };
+    },
+
+    /* Write one lineup. Rules decide whether we are allowed to. */
+    pushSide: function (i, side) {
+      var fb = S.fb, d = sidePayload(side);
+      d.claimedBy = S.uid;
+      d.claimedAt = Date.now();
+      return fb.fs.updateDoc(sDoc(fb, S.mid, i), d);
+    },
+
+    /* Commissioner only: week, scoring, open/locked. */
+    pushMeta: function (state, status) {
+      var fb = S.fb;
+      return fb.fs.updateDoc(mDoc(fb, S.mid), {
+        season: state.season, week: state.week, rules: state.rules,
+        commishEmail: state.email || '', status: status || 'open', updatedAt: Date.now()
+      });
+    },
+
+    /* Commissioner only: the relayed scoreboard. One document, overwritten. */
+    pushFeed: function (payload) {
+      var fb = S.fb;
+      return fb.fs.setDoc(fDoc(fb, S.mid), {
+        asOf: Date.now(), by: S.uid, games: payload.games || {}, stats: payload.stats || {}
+      });
+    },
+
+    links: function (origin, mid, keys) {
+      var base = String(origin).split('#')[0].split('?')[0];
+      return {
+        side0: base + '#m=' + mid + '&w=0&k=' + keys.k_0,
+        side1: base + '#m=' + mid + '&w=1&k=' + keys.k_1,
+        owner: base + '#m=' + mid + '&w=owner&k=' + keys.k_owner,
+        league: base + '#m=' + mid
+      };
+    },
+
+    /* A join code is the same secret in a shape someone can type or read aloud.
+       AFC-7KQ2MN4P-X3H9RT2WQ  =  label, matchup, key. */
+    LABELS: { '0': 'AFC', '1': 'NFC', 'owner': 'CMSH' },
+
+    joinCode: function (mid, who, key) {
+      return (API.LABELS[String(who)] || 'FF') + '-' + String(mid).toUpperCase() + '-' + String(key).toUpperCase();
+    },
+
+    joinCodes: function (mid, keys) {
+      return {
+        side0: API.joinCode(mid, '0', keys.k_0),
+        side1: API.joinCode(mid, '1', keys.k_1),
+        owner: API.joinCode(mid, 'owner', keys.k_owner)
+      };
+    },
+
+    /* Forgiving: accepts spaces, missing dashes, any case, and a pasted link. */
+    parseJoin: function (text) {
+      var t = String(text || '').trim();
+      if (t.indexOf('#m=') >= 0) return API.parseHash(t.slice(t.indexOf('#')));
+      var up = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      var who = null;
+      if (up.indexOf('AFC') === 0) { who = '0'; up = up.slice(3); }
+      else if (up.indexOf('NFC') === 0) { who = '1'; up = up.slice(3); }
+      else if (up.indexOf('CMSH') === 0) { who = 'owner'; up = up.slice(4); }
+      if (who === null || up.length < MID_LEN + KEY_LEN) return null;
+      return { mid: up.slice(0, MID_LEN).toLowerCase(), who: who, key: up.slice(MID_LEN, MID_LEN + KEY_LEN).toLowerCase() };
+    },
+
+    /* #m=<id>&w=<0|1|owner>&k=<key> */
+    parseHash: function (hash) {
+      var h = String(hash || '').replace(/^#/, '');
+      if (h.indexOf('m=') < 0) return null;
+      var out = {};
+      h.split('&').forEach(function (p) {
+        var j = p.indexOf('=');
+        if (j > 0) out[p.slice(0, j)] = decodeURIComponent(p.slice(j + 1));
+      });
+      return out.m ? { mid: out.m, who: out.w === undefined ? '' : out.w, key: out.k || '' } : null;
+    }
+  };
+
+  function sidePayload(side) {
+    return {
+      manager: String(side.manager || ''),
+      starters: JSON.parse(JSON.stringify(side.starters || [])),
+      bench: JSON.parse(JSON.stringify(side.bench || [])),
+      log: (side.log || []).slice(-40),
+      updatedAt: Date.now()
+    };
+  }
+
+  W.FFSYNC = API;
+})(window);
+
+</script>
+<script>
+/* Fantasy championship score card: screen, storage and stat-feed requests. */
+(function () {
+  'use strict';
+  var C = window.FFCore, EX = window.FFExample;
+  var PL = window.FFPlayers || { season: 0, throughWeek: 0, data: '' };
+  var PLAYERS = C.parsePlayers(PL.data); // name, position and team for the suggestions under each Player box
+  var API = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
+  var STORE = 'ffchamp.v1';
+  // The league's roster in the order Yahoo shows it in a matchup: QB, RB, RB, WR, WR, TE, W/R/T, K, DEF, then six bench spots.
+  var STARTERS = ['QB', 'RB', 'RB', 'WR', 'WR', 'TE', 'FLEX', 'K', 'DEF'];
+  var OLD_ORDER = [0, 3, 4, 1, 2, 5, 6, 7, 8]; // where each row sat when the card listed WR above RB
+  var BENCH_SPOTS = 6;
+  var BENCH_POS = ['', 'QB', 'WR', 'RB', 'TE', 'K', 'DEF'];
+  var CHAMPIONSHIP_WEEK = 17; // Yahoo playoffs run weeks 15 and 16; the two division winners meet the week after
+  var OFF_COLS = ['passYds', 'passTD', 'passInt', 'rushYds', 'rushTD', 'recYds', 'recTD', 'retTD', 'twoPt', 'fumLost', 'fumRecTD'];
+  var FG_COLS = ['fg0_19', 'fg20_29', 'fg30_39', 'fg40_49', 'fg50'];
+  var DEF_COLS = ['sacks', 'ints', 'fumRec', 'defTD', 'safeties', 'blocks', 'retTD', 'pa', 'fourthStops', 'patRet'];
+  // POS, Player, Team, Opp, Kickoff, eleven stat columns, Pts
+  var WIDTHS = [40, 140, 58, 52, 80, 40, 30, 40, 34, 36, 44, 34, 42, 44, 40, 56, 58];         // the workbook's proportions plus Opp and Kickoff
+  var WIDTHS_COMPACT = [34, 124, 50, 46, 72, 36, 28, 36, 32, 34, 40, 32, 38, 40, 36, 50, 52]; // phones, and screens just wide enough for two cards
+  var SLEEPER = 'https://api.sleeper.app/projections/nfl/';
+  var layout = { compact: false, narrow: false };
+  function measure() {
+    var w = (window.innerWidth || 1800) - 16, sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+    var fitsFull = w >= 2 * sum(WIDTHS) + 66, fitsCompact = w >= 2 * sum(WIDTHS_COMPACT) + 66; // two cards side by side
+    return { compact: w < 624 || (!fitsFull && fitsCompact), narrow: w < 624 };
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function fmt(n) { return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2); }
+
+  // ------------------------------------------------------------ state
+  function blankSide(i) {
+    var st = [], bn = [], k;
+    for (k = 0; k < STARTERS.length; k++) st.push({ name: '', team: '', ov: {} });
+    for (k = 0; k < BENCH_SPOTS; k++) bn.push({ pos: '', name: '', team: '', ov: {} });
+    return { manager: '', starters: st, bench: bn, log: [], received: 0, n: i };
+  }
+  function freshState() {
+    var now = new Date();
+    return { v: 3, season: now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1, week: CHAMPIONSHIP_WEEK, seasonChosen: false,
+      pub: '', email: '', sides: [blankSide(0), blankSide(1)], rules: clone(C.DEFAULT_RULES) };
+  }
+  function cleanOvw(m) { var o = {}; if (m && typeof m === 'object') Object.keys(m).forEach(function (k) { var v = cleanOv(m[k]); if (/^\d{4}\/\d{1,2}$/.test(k) && Object.keys(v).length) o[k] = v; }); return o; }
+  function cleanOv(ov) { var o = {}; if (ov && typeof ov === 'object') Object.keys(ov).forEach(function (k) { if (isFinite(Number(ov[k]))) o[k] = Number(ov[k]); }); return o; }
+  function tidy(s) {
+    var f = freshState();
+    if (!s || typeof s !== 'object' || !Array.isArray(s.sides) || s.sides.length !== 2) return f;
+    f.season = Number(s.season) || f.season; f.week = Math.min(18, Math.max(1, Number(s.week) || CHAMPIONSHIP_WEEK));
+    f.seasonChosen = !!(s.seasonChosen || s.weekChosen);
+    f.pub = String(s.pub || '').trim();
+    f.email = String(s.email || '').trim();
+    s.sides.forEach(function (side, i) {
+      var out = f.sides[i];
+      out.manager = String(side.manager || '');
+      if (/^Team [12]$/.test(out.manager)) out.manager = '';
+      out.received = Number(side.received) || 0;
+      out.log = (Array.isArray(side.log) ? side.log : []).slice(-40).map(function (e) { return { t: Number(e.t) || 0, a: String(e.a || ''), b: String(e.b || '') }; });
+      var starters = side.starters, bench = side.bench;
+      if (!Array.isArray(starters) && Array.isArray(side.slots)) {
+        // First version of the app kept one free-form list; fit it onto the fixed roster in order.
+        var pool = side.slots.filter(function (x) { return !x.bench; });
+        starters = STARTERS.map(function (pos) {
+          for (var j = 0; j < pool.length; j++) if (pool[j] && pool[j].pos === pos) { var hit = pool[j]; pool[j] = null; return hit; }
+          return null;
+        });
+        var left = pool.filter(Boolean);
+        starters = starters.map(function (x, j) { return x || (STARTERS[j] === 'FLEX' && left.length ? left.shift() : null); });
+        bench = side.slots.filter(function (x) { return x.bench; }).map(function (x) { return { pos: x.pos === 'FLEX' ? '' : x.pos, name: x.name, team: x.team, ov: x.ov }; });
+      }
+      // Cards saved before the RB and WR rows were swapped keep each player in his own position.
+      if (Array.isArray(side.starters) && !(Number(s.v) >= 3)) starters = OLD_ORDER.map(function (k) { return side.starters[k]; });
+      (starters || []).slice(0, STARTERS.length).forEach(function (x, j) {
+        if (x) out.starters[j] = { name: (STARTERS[j] === 'DEF' && C.teamAbbr(x.team)) ? '' : String(x.name || ''), team: C.teamAbbr(x.team), ov: cleanOv(x.ov), ovw: cleanOvw(x.ovw) };
+      });
+      (bench || []).slice(0, BENCH_SPOTS + 1).forEach(function (x, j) {
+        if (!x) return;
+        if (j >= out.bench.length) out.bench.push({ pos: '', name: '', team: '', ov: {}, ovw: {} });
+        out.bench[j] = { pos: BENCH_POS.indexOf(x.pos) >= 0 ? x.pos : '', name: (x.pos === 'DEF' && C.teamAbbr(x.team)) ? '' : String(x.name || ''), team: C.teamAbbr(x.team), ov: cleanOv(x.ov), ovw: cleanOvw(x.ovw) };
+      });
+      while (out.bench.length > BENCH_SPOTS && !(out.bench[out.bench.length - 1].name || out.bench[out.bench.length - 1].team)) out.bench.pop();
+    });
+    Object.keys(f.rules).forEach(function (k) {
+      if (!s.rules || !(k in s.rules)) return;
+      if (k === 'paTiers') { if (Array.isArray(s.rules.paTiers) && s.rules.paTiers.length === 7) f.rules.paTiers = s.rules.paTiers.map(Number); }
+      else if (isFinite(Number(s.rules[k]))) f.rules[k] = Number(s.rules[k]);
+    });
+    return f;
+  }
+  // The page runs in one of three modes, decided by the link it was opened with:
+  //   commish - the commissioner's own copy: everything editable
+  //   team    - a finalist's link: he can only swap players between his starters and his bench
+  //   view    - the league's read-only link
+  var MODE = 'commish', RETURN_SIDE = 0, LINK_SRC = '', MY_SIDE = 0;
+  // The page exactly as it loaded, before anything was drawn into it. A copy with a lineup
+  // baked in is made from this, so a finalist can be emailed a file instead of a link.
+  var PRISTINE = '<!doctype html>\n' + document.documentElement.outerHTML;
+
+  function encode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64d(code) { return decodeURIComponent(escape(atob(String(code).trim().replace(/-/g, '+').replace(/_/g, '/')))); }
+  function clean(x) { return String(x == null ? '' : x).replace(/[|;,~@]/g, ' ').trim(); }
+  // An address has to keep its @ and dots; only the field separator is dangerous here.
+  function cleanEmail(x) { return String(x == null ? '' : x).replace(/[|\s]/g, '').trim(); }
+
+  // A lineup code is a short delimited string, so the links stay short enough to text.
+  function packSide(side) {
+    return [side.starters.map(function (x) { return clean(x.name) + ',' + clean(x.team); }).join(';'),
+      side.bench.map(function (x) { return clean(x.pos) + ',' + clean(x.name) + ',' + clean(x.team); }).join(';'),
+      (side.log || []).slice(-40).map(function (e) { return e.t + ',' + clean(e.a) + ',' + clean(e.b); }).join('~')];
+  }
+  function rulesDiff() {
+    var out = [];
+    Object.keys(C.DEFAULT_RULES).forEach(function (k) {
+      if (k === 'paTiers') { if (state.rules.paTiers.join('.') !== C.DEFAULT_RULES.paTiers.join('.')) out.push('paTiers=' + state.rules.paTiers.join('.')); }
+      else if (Number(state.rules[k]) !== Number(C.DEFAULT_RULES[k])) out.push(k + '=' + state.rules[k]);
+    });
+    return out.join('~');
+  }
+  /** kind: 'v' both sides read-only, 'e' both sides with one of them editable by its finalist,
+      'r' one side sent back to the commissioner. */
+  function packLink(kind, side, asSide) {
+    var list = kind === 'r' ? [side] : [0, 1];
+    var f = ['6', state.season, state.week, kind, kind === 'v' ? '' : (asSide === undefined ? side : asSide),
+      list.map(function (i) { return clean(state.sides[i].manager); }).join('@'),
+      kind === 'e' ? cleanEmail(state.email || '') : ''];
+    list.forEach(function (i) { var p = packSide(state.sides[i]); f.push(p[0], p[1], p[2]); });
+    f.push(kind === 'r' ? '' : rulesDiff());
+    return encode0(f.join('|'));
+  }
+  function encode0(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unpackLink(code) {
+    var f = b64d(code).split('|');
+    if (f[0] !== '6' || 'ver'.indexOf(f[3]) < 0) throw new Error('that is not a lineup code from this version of the card');
+    var names = (f[5] || '').split('@'), out = { kind: f[3], side: f[4] === '' ? null : Number(f[4]), season: Number(f[1]), week: Number(f[2]), sides: [] };
+    out.email = f[6] || '';
+    var count = out.kind === 'r' ? 1 : 2, i = 7;
+    for (var k = 0; k < count; k++) {
+      var starters = String(f[i++] || '').split(';').map(function (t) { var q = t.split(','); return { name: q[0] || '', team: q[1] || '', ov: {} }; });
+      var bench = String(f[i++] || '').split(';').map(function (t) { var q = t.split(','); return { pos: q[0] || '', name: q[1] || '', team: q[2] || '', ov: {} }; });
+      var log = String(f[i++] || '').split('~').filter(Boolean).map(function (t) { var q = t.split(','); return { t: Number(q[0]) || 0, a: q[1] || '', b: q[2] || '' }; });
+      out.sides.push({ manager: names[k] || '', starters: starters, bench: bench, log: log });
+    }
+    out.rules = f[i] || '';
+    if (!out.sides.length || (out.kind !== 'v' && !(out.side >= 0 && out.side <= 1))) throw new Error('that lineup code is incomplete');
+    return out;
+  }
+  function applyRules(diff) {
+    String(diff || '').split('~').filter(Boolean).forEach(function (pair) {
+      var q = pair.split('='), k = q[0], v = q[1];
+      if (k === 'paTiers') { var t = String(v).split('.').map(Number); if (t.length === 7 && t.every(isFinite)) state.rules.paTiers = t; }
+      else if (k in state.rules && isFinite(Number(v))) state.rules[k] = Number(v);
+    });
+  }
+  function decode(code) {
+    var t = String(code || '').trim(); var i = t.indexOf('#s='); if (i >= 0) t = t.slice(i + 3);
+    t = t.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(t))));
+  }
+  function blankState(season, week) {
+    var f = freshState();
+    f.season = Number(season) || f.season; f.week = Number(week) || f.week; f.seasonChosen = true;
+    return f;
+  }
+  /** Turn a code the commissioner sent out into the state this page should run on. */
+  function fromCode(code, remember) {
+    var p = unpackLink(code);
+    if (p.kind === 'r') throw new Error('that is a lineup sent back to a commissioner, not one sent out');
+    MODE = p.kind === 'v' ? 'view' : 'team'; LINK_SRC = String(code).slice(0, 32);
+    var fresh = blankState(p.season, p.week);
+    if (MODE === 'view') fresh.sides = tidy({ v: 3, sides: p.sides }).sides;
+    else {
+      // The finalist keeps his real side number, so AFC stays on the left for everyone.
+      RETURN_SIDE = p.side; MY_SIDE = p.side;
+      fresh.sides = tidy({ v: 3, sides: p.sides }).sides;
+      fresh.sides[MY_SIDE].log = p.sides[MY_SIDE].log || [];
+    }
+    state = fresh; state.email = p.email || ''; applyRules(p.rules);
+    if (MODE === 'team' && remember !== false) {
+      // Open the same lineup again later and the finalist's own changes are still there.
+      try {
+        var kept = JSON.parse(localStorage.getItem(STORE + '.team') || 'null');
+        if (kept && kept.src === LINK_SRC) {
+          var k = tidy(kept.state);
+          k.sides[MY_SIDE].log = (kept.state.sides[MY_SIDE] || {}).log || [];
+          k.sides[1 - MY_SIDE] = fresh.sides[1 - MY_SIDE];   // the opponent always comes from the fresh link
+          state = k;
+        }
+      } catch (e) { /* no kept copy */ }
+    }
+    return state;
+  }
+  function load() {
+    var m = /^#(v|e)=(.+)$/.exec(location.hash || '');
+    if (m) { try { return fromCode(m[2]); } catch (e) { MODE = 'commish'; } }
+    if (window.FFSEED) { try { return fromCode(String(window.FFSEED)); } catch (e) { MODE = 'commish'; } }
+    try { if (location.hash.indexOf('#s=') === 0) { var st = tidy(decode(location.hash)); history.replaceState(null, '', location.pathname + location.search); return st; } } catch (e) { /* fall through */ }
+    try { var raw = localStorage.getItem(STORE); if (raw) return tidy(JSON.parse(raw)); } catch (e) { /* storage unavailable */ }
+    return freshState();
+  }
+  // ---- live sync (dormant unless the page is served with a firebase-config.js) ----
+  var SYNCON = false;        // signed in and watching a matchup
+  var SYNCMSG = '';          // what to tell the user about sync, if anything
+  var SYNCLINKS = null;      // {links, codes} shown once after publishing
+  var RELAY = null;          // scores relayed by the commissioner's browser
+  var pushTimer = null;
+  var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
+  // Lineup changes go up a second or two after the last keystroke, so a flurry of
+  // swaps is one write rather than ten.
+  function syncPush() {
+    if (!SYNCON || PREVIEW) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      var S = window.FFSYNC;
+      var jobs = [];
+      if (MODE === 'team') jobs.push(S.pushSide(MY_SIDE, state.sides[MY_SIDE]));
+      else if (MODE === 'commish') {
+        jobs.push(S.pushSide(0, state.sides[0]), S.pushSide(1, state.sides[1]), S.pushMeta(state));
+      }
+      Promise.all(jobs).catch(function (e) {
+        SYNCMSG = 'That change could not be saved to the league copy: ' + (e && e.message || e);
+        update();
+      });
+    }, 1200);
+  }
+  function save() {
+    syncPush();
+    try {
+      if (PREVIEW) return;                                           // a preview never writes anything down
+      if (MODE === 'view') return;                                   // the league's copy keeps nothing
+      if (MODE === 'team') localStorage.setItem(STORE + '.team', JSON.stringify({ src: LINK_SRC, state: state }));
+      else localStorage.setItem(STORE, JSON.stringify(state));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  var state = freshState();
+  state = load();
+  var feed = { sb: null, games: {}, updatedAt: null, errors: [], loading: false, key: '', now: null, again: false, proj: null, projError: '' };
+  var timer = null;
+  var cells = {}; // "side-slot" -> the DOM nodes for that row
+
+  /** A different player in the spot: hand-typed stats no longer apply, for any week. */
+  function resetTyped(ref) { ref.ov = {}; ref.ovw = {}; }
+  /** Switch season or week. Hand-typed stats belong to one week, so they are set aside and brought back with it. */
+  function setPeriod(season, week) {
+    var oldKey = state.season + '/' + state.week, newKey = season + '/' + week;
+    if (oldKey === newKey) return;
+    state.sides.forEach(function (side) {
+      side.starters.concat(side.bench).forEach(function (x) {
+        x.ovw = x.ovw || {};
+        if (Object.keys(x.ov || {}).length) x.ovw[oldKey] = x.ov; else delete x.ovw[oldKey];
+        x.ov = x.ovw[newKey] || {}; delete x.ovw[newKey];
+      });
+    });
+    state.season = season; state.week = week; state.seasonChosen = true;
+    var el = document.activeElement; if (el && el.hasAttribute && el.hasAttribute('data-k')) el.blur(); // a cell being edited would keep the old week's number
+    save(); update(); refresh(true);
+  }
+
+  /** Slot n of a side: 0-8 are the fixed starters, 9-14 the bench. */
+  function slotOf(s, n) {
+    var side = state.sides[s];
+    if (n < STARTERS.length) { var x = side.starters[n]; return { ref: x, pos: STARTERS[n], name: x.name, team: x.team, ov: x.ov, bench: false }; }
+    var b = side.bench[n - STARTERS.length]; return { ref: b, pos: b.pos, name: b.name, team: b.team, ov: b.ov, bench: true };
+  }
+  function eachSlot(fn) { for (var s = 0; s < 2; s++) for (var n = 0; n < STARTERS.length + BENCH_SPOTS; n++) fn(s, n, slotOf(s, n)); }
+  function isFilled(slot) { return C.kindOf(slot.pos) === 'DEF' ? !!slot.team : !!slot.name; }
+
+  // ------------------------------------------------------------ feed
+  function getJSON(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('the feed answered with error ' + r.status); return r.json(); });
+  }
+  function neededGames() {
+    if (!feed.sb) return [];
+    var ids = {}, out = [];
+    eachSlot(function (s, n, slot) {
+      var info = slot.team && feed.sb.byTeam[slot.team];
+      if (info && !ids[info.game.id]) { ids[info.game.id] = 1; out.push(info.game); }
+    });
+    return out;
+  }
+  function refresh(manual) {
+    if (feed.loading) { feed.again = feed.again === true || manual ? true : 'auto'; return Promise.resolve(); }
+    feed.loading = true; update();
+    var key = state.season + '/' + state.week;
+    if (feed.key !== key) { feed.sb = null; feed.games = {}; feed.key = key; }
+    var errors = [];
+    return getJSON(API + 'scoreboard?dates=' + state.season + '&seasontype=2&week=' + state.week)
+      .then(function (json) {
+        feed.sb = C.parseScoreboard(json);
+        var todo = neededGames().filter(function (g) {
+          if (g.state === 'pre') return false;
+          var have = feed.games[g.id];
+          return manual || !have || g.state === 'in' || have.state !== 'post';
+        });
+        return Promise.all(todo.map(function (g) {
+          return getJSON(API + 'summary?event=' + encodeURIComponent(g.id))
+            .then(function (j) { feed.games[g.id] = C.parseSummary(j, g.state); })
+            .catch(function (e) { errors.push(g.shortName + ': ' + e.message); });
+        }));
+      })
+      .then(function () {
+        // Projections matter only while a game on the card is still to be played or in progress.
+        var pending = neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; });
+        var have = feed.proj && feed.proj.key === key;
+        if (!pending || (have && !manual && Date.now() - feed.proj.at < 30 * 60000)) return;
+        var q = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(function (p) { return 'position%5B%5D=' + p; }).join('&');
+        return getJSON(SLEEPER + state.season + '/' + state.week + '?season_type=regular&' + q)
+          .then(function (rows) {
+            var idx = C.parseProjections(rows);
+            if (!idx.count) throw new Error('the list came back empty');
+            feed.proj = { key: key, index: idx, at: Date.now() }; feed.projError = '';
+          })
+          .catch(function (e) { feed.projError = (e && e.message) ? e.message : String(e); });
+      })
+      .then(function () { feed.updatedAt = new Date(); })
+      .catch(function (e) { errors.push(e && e.message ? e.message : String(e)); })
+      .then(function () {
+        // The commissioner's browser is the one with ESPN access, so it publishes
+        // what it found. Everyone else falls back to that when their own fetch fails.
+        if (SYNCON && MODE === 'commish' && feed.sb) relayPublish();
+        else if (SYNCON && MODE !== 'commish' && RELAY && (errors.length || !feed.sb)) relayAdopt();
+        feed.errors = errors; feed.loading = false; update(); schedule();
+        if (feed.again) { var m = feed.again === true; feed.again = false; return refresh(m); }
+      });
+  }
+  function anyState(st) { return neededGames().some(function (g) { return g.state === st; }); }
+  function schedule() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    var ms = anyState('in') ? 30000 : (anyState('pre') || feed.errors.length ? 300000 : 0);
+    if (ms) timer = setTimeout(function () { refresh(false); }, ms);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && feed.updatedAt && (anyState('in') || anyState('pre'))) refresh(false); });
+
+  function learnSeason() {
+    return getJSON(API + 'scoreboard').then(function (j) {
+      var sb = C.parseScoreboard(j);
+      if (!sb.season) return;
+      feed.now = { season: sb.season };
+      if (!state.seasonChosen) { state.season = sb.season; state.seasonChosen = true; }
+    }).catch(function () { /* keep the season already chosen */ });
+  }
+
+  function teamData(abbr) {
+    var info = feed.sb && feed.sb.byTeam[abbr]; if (!info) return null;
+    var g = feed.games[info.game.id]; return g ? (g.teams[abbr] || null) : null;
+  }
+  /** What to show about a slot's game: opponent, date, kickoff time or status, and the score. */
+  function gameOf(slot) {
+    var g0 = { state: '', opp: '', day: '', when: '', score: '' };
+    if (!slot.team || !feed.sb) return g0;
+    var info = feed.sb.byTeam[slot.team];
+    if (!info) { g0.state = 'none'; g0.opp = 'Bye'; return g0; }
+    var g = info.game, day = '', time = '';
+    if (g.date) {
+      try {
+        var d = new Date(g.date);
+        day = d.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
+        time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      } catch (e) { /* leave blank */ }
+    }
+    var started = g.state === 'in' || g.state === 'post';
+    return { state: g.state, opp: (info.homeAway === 'home' ? 'vs ' : 'at ') + info.opp, day: day,
+      when: started ? (g.detail || (g.state === 'post' ? 'Final' : 'Live')) : (time || g.detail),
+      score: started ? info.score + '-' + info.oppScore : '' };
+  }
+
+  // ------------------------------------------------------------ the ladder
+  // MY_SIDE is declared with MODE above: a link read at load time sets it before this point.
+  function sideEditable(s) { return MODE === 'commish' || (MODE === 'team' && s === MY_SIDE); }
+
+  /** True once that player's NFL game has kicked off. Only a finalist is held to it. */
+  function lockedSlot(s, n) {
+    if (MODE !== 'team') return false;
+    var slot = slotOf(s, n);
+    if (!isFilled(slot)) return false;
+    var info = feed.sb && feed.sb.byTeam[slot.team];
+    return !!(info && (info.game.state === 'in' || info.game.state === 'post'));
+  }
+  function anyMovable(s) {
+    for (var n = 0; n < STARTERS.length + BENCH_SPOTS; n++) {
+      if (isFilled(slotOf(s, n)) && !lockedSlot(s, n)) return true;
+    }
+    return false;
+  }
+  /** Players sit flush from BN 1 down; empty spots always fall to the bottom. */
+  function compactBench(side) {
+    var filled = side.bench.filter(function (x) { return x.name || x.team; });
+    while (filled.length < BENCH_SPOTS) filled.push({ pos: '', name: '', team: '', ov: {}, ovw: {} });
+    side.bench = filled;
+  }
+
+  // Every stat the spot can score, grouped. `ifScored` groups stay hidden unless
+  // something actually landed in them - a kicker who throws a touchdown gets a Passing block.
+  var GROUPS = {
+    passing: ['Passing', ['passYds', 'passTD', 'passInt']],
+    rushing: ['Rushing', ['rushYds', 'rushTD']],
+    receiving: ['Receiving', ['recYds', 'recTD']],
+    kicking: ['Kicking', ['fg0_19', 'fg20_29', 'fg30_39', 'fg40_49', 'fg50', 'pat']],
+    other: ['Other', ['twoPt', 'retTD', 'fumRecTD', 'fumLost']],
+    defense: ['Defense', ['sacks', 'ints', 'fumRec', 'defTD', 'safeties', 'blocks', 'fourthStops']],
+    special: ['Special teams', ['retTD', 'patRet']],
+    pa: ['Points allowed', ['pa']]
+  };
+  var PLAN = {
+    OFF: { always: ['passing', 'rushing', 'receiving', 'other'], ifScored: ['kicking'] },
+    K: { always: ['kicking', 'other'], ifScored: ['passing', 'rushing', 'receiving'] },
+    DEF: { always: ['defense', 'special', 'pa'], ifScored: [] }
+  };
+  var LABELS = {};
+  ['OFF', 'K', 'DEF'].forEach(function (k) { C.statDefs(k).forEach(function (d) { LABELS[d.key] = d.label; }); });
+
+  /** Everything the two renderers need to know about one spot, worked out once. */
+  function viewOf(s, n) {
+    var slot = slotOf(s, n), kind = C.kindOf(slot.pos), T = teamData(slot.team);
+    var ev = C.evalSlot(slot, T, state.rules), g = gameOf(slot), filled = isFilled(slot);
+    var info = (slot.team && feed.sb) ? feed.sb.byTeam[slot.team] : null, game = info ? info.game : null;
+    var projIdx = (feed.proj && feed.proj.key === state.season + '/' + state.week) ? feed.proj.index : null;
+    var pj = (filled && projIdx && game && game.state !== 'post') ? C.projectedStats(projIdx, slot) : null;
+    var pre = g.state === 'pre', showPts = filled || ev.overridden.length;
+    var blended = pj ? C.projectedFinal(kind, ev, pj, game, state.rules) : null;
+    return {
+      s: s, n: n, slot: slot, kind: kind, ev: ev, game: g, filled: filled, pj: pj, pre: pre,
+      label: kind === 'DEF' ? ((C.teamInfo(slot.team) || {}).name || slot.name || '') : slot.name,
+      showPts: showPts,
+      // the pill: the projection before kickoff, the live score during, the final score after
+      points: (showPts && pre && pj) ? blended : ev.total,
+      isProj: !!(showPts && pre && pj),
+      scored: pre ? 0 : ev.total,                       // what is already on the board
+      projected: (blended === null || blended === undefined) ? ev.total : blended,
+      locked: lockedSlot(s, n)
+    };
+  }
+
+  function pillHTML(v) {
+    var id = ' data-pts="' + v.s + '-' + v.n + '"';
+    if (!v.showPts) return '<span class="pill pill--none num"' + id + '>—</span>';
+    var cls = v.isProj ? 'proj' : (v.game.state === 'post' ? 'final' : (v.game.state === 'in' ? 'live' : 'none'));
+    return '<span class="pill pill--' + cls + ' is-' + cls + ' num"' + id + '>' + fmt(v.points) + '</span>';
+  }
+  var ICON_SWAP = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h11M10.5 2.5l3 3-3 3M13.5 10.5h-11M5.5 7.5l-3 3 3 3"/></svg>';
+  var ICON_LOCK = '<svg viewBox="0 0 14 16" width="11" height="12.5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="7" width="10" height="7.2" rx="1.2"/><path d="M4.5 7V4.9a2.5 2.5 0 0 1 5 0V7"/></svg>';
+
+  function metaLine(v) {
+    var bits = [];
+    if (v.slot.team) bits.push(v.slot.team + (v.game.opp ? ' ' + v.game.opp : ''));
+    if (v.game.score) bits.push(v.game.score + ' ' + (v.game.state === 'post' ? 'Final' : v.game.when));
+    else if (v.game.when) bits.push([v.game.day, v.game.when].filter(Boolean).join(' '));
+    return bits.join('  ·  ');
+  }
+
+  function halfHTML(v, side, want, showPos, overflow) {
+    var lr = side === 0 ? 'l' : 'r';
+    if (!v.filled && overflow) return '<span class="p p--' + lr + ' blank"></span>';
+    var cls = 'p p--' + lr + (v.filled ? '' : ' empty') + (v.flag ? ' is-flag' : '');
+    var ctl = '';
+    if (sideEditable(v.s) && (v.filled || MODE === 'commish' || anyMovable(v.s))) {
+      ctl = v.locked
+        ? '<span class="lock" title="Locked — this game has kicked off">' + ICON_LOCK + '</span>'
+        : '<button class="swap" data-swap="' + v.s + '-' + v.n + '" title="' + (v.filled ? 'Move this player' : 'Fill this spot') + '">' + ICON_SWAP + '</button>';
+    }
+    var pos = showPos && v.filled ? '<span class="bpos">' + h(playerPosAt(v.s, v.n) || v.slot.pos || '') + '</span> ' : '';
+    var sub = v.filled ? h(metaLine(v)) : (want ? 'Needs a ' + h(want) : 'Open bench spot');
+    if (v.filled && want && !fitsSlot(playerPosAt(v.s, v.n), want))
+      sub += ' <b class="mis">' + h(playerPosAt(v.s, v.n)) + ' in a ' + want + ' spot</b>';
+    var who = '<span class="who"><span class="n2">' + pos + h(v.filled ? v.label : 'Empty') + '</span>' +
+      '<span class="m2' + (!v.filled && want ? ' need' : '') + '">' + sub + '</span></span>';
+    var pw = '<span class="pw">' + pillHTML(v) + ctl + '</span>';
+    return '<span class="' + cls + '">' + (lr === 'l' ? pw + who : who + pw) + '</span>';
+  }
+
+  /** The full stat sheet behind a row: every stat the spot can score, zeros included.
+      Before kickoff the numbers are the projected line, in blue italics, as the old sheet showed them. */
+  function sheetHTML(v) {
+    if (!v.filled && !v.ev.overridden.length) return '';
+    var plan = PLAN[v.kind] || PLAN.OFF, st = v.ev.stats;
+    var showProj = !!(v.isProj && v.pj), line = st;
+    if (showProj) {
+      line = {};
+      Object.keys(st).forEach(function (k) {
+        var pv = v.pj[k];
+        line[k] = (pv === null || pv === undefined) ? (k === 'pa' ? null : 0) : pv;
+      });
+      (v.ev.overridden || []).forEach(function (k) { line[k] = st[k]; });
+    }
+    var partBy = {}, sum = 0;
+    (C.score(v.kind, line, state.rules).parts || []).forEach(function (p) { partBy[p.key] = p; sum += p.pts; });
+    // A projected defence is scored over the whole points-allowed range, so park the
+    // difference on the points-allowed row and the column still adds up to the total.
+    var target = showProj ? v.points : v.ev.total;
+    if (showProj && partBy.pa && Math.abs(target - sum) > 0.005) partBy.pa.pts += target - sum;
+
+    function scored(g) { return GROUPS[g][1].some(function (k) { return partBy[k]; }); }
+    var keys = plan.always.filter(function (g) { return g !== 'other'; })
+      .concat(plan.ifScored.filter(scored))
+      .concat(plan.always.indexOf('other') >= 0 ? ['other'] : []);
+
+    var seen = {}, out = '<div class="statgrid"><div class="hd">Stat</div><div class="hd sv"></div><div class="hd sp">Pts</div>';
+    var canEdit = MODE === 'commish';
+    function one(n) { return String(Math.round(Number(n) * 10) / 10); }
+    keys.forEach(function (g) {
+      var list = GROUPS[g][1].filter(function (k) { return (k in st) && !seen[k]; });
+      if (!list.length) return;
+      out += '<div class="gh">' + h(GROUPS[g][0]) + '</div><div class="gh"></div><div class="gh"></div>';
+      list.forEach(function (k) {
+        seen[k] = 1;
+        var p = partBy[k], manual = v.ev.overridden.indexOf(k) >= 0;
+        var raw = line[k], blank = raw === null || raw === undefined;
+        var txt = blank ? '' : (showProj && !manual ? one(raw) : String(raw));
+        var proj = showProj && !manual && !blank;
+        var z = (!p && !manual) ? ' z' : '';
+        var cell = canEdit
+          ? '<input type="number" inputmode="decimal" step="1" class="' + (manual ? 'is-typed' : '') + '"' +
+            ' aria-label="' + h(LABELS[k] || k) + '" data-s="' + v.s + '" data-n="' + v.n + '" data-k="' + k + '"' +
+            ' value="' + h(z && !proj ? '' : txt) + '">'
+          : h(blank ? '\u2014' : (z && !proj ? '0' : txt));
+        out += '<div class="' + z.replace(' ', '') + '">' + h(LABELS[k] || k) + '</div>' +
+          '<div class="sv' + z + (proj ? ' is-proj' : '') + '">' + cell + '</div>' +
+          '<div class="sp' + z + (proj ? ' is-proj' : '') + '">' + fmt(p ? p.pts : 0) + '</div>';
+      });
+    });
+    out += '<div class="tot">' + (showProj ? 'Projected total' : 'Total') + '</div><div class="sv tot"></div>' +
+      '<div class="sp tot' + (showProj ? ' is-proj' : '') + '">' + fmt(target) + '</div>';
+    if (showProj) out += '<div class="tot">Scored so far</div><div class="sv tot"></div><div class="sp tot">' + fmt(v.ev.total) + '</div>';
+    return out + '</div>';
+  }
+
+  var openRowKey = '';
+  var narrow = false;
+  function isNarrow() { return window.matchMedia('(max-width: 860px)').matches; }
+
+  /** A phone row: position on the left, player, points on the right. One team per page. */
+  function phoneRow(v, label, key, small) {
+    var ctl = '';
+    if (sideEditable(v.s) && (v.filled || MODE === 'commish' || anyMovable(v.s))) {
+      ctl = v.locked
+        ? '<span class="lock" title="Locked \u2014 this game has kicked off">' + ICON_LOCK + '</span>'
+        : '<button class="swap" data-swap="' + v.s + '-' + v.n + '" title="' + (v.filled ? 'Move this player' : 'Fill this spot') + '">' + ICON_SWAP + '</button>';
+    }
+    var want = v.n < STARTERS.length ? STARTERS[v.n] : '';
+    var sub = v.filled ? h(metaLine(v)) : (want ? 'Needs a ' + h(want) : 'Open bench spot');
+    if (v.filled && want && !fitsSlot(playerPosAt(v.s, v.n), want))
+      sub += ' <b class="mis">' + h(playerPosAt(v.s, v.n)) + ' in a ' + want + ' spot</b>';
+    var shown = v.n < STARTERS.length ? label : (playerPosAt(v.s, v.n) || label);
+    var body = (v.filled || v.ev.overridden.length)
+      ? '<div class="slotdetail slotdetail--one"><div>' + sheetHTML(v) + '</div></div>' : '';
+    return '<details class="slot' + (v.filled ? '' : ' is-open-spot') + '" data-row="' + key + '"' +
+      (key === openRowKey ? ' open' : '') + '><summary class="ml' + (v.flag ? ' is-flag' : '') + '">' +
+      '<span class="mpos' + (small ? ' sm' : '') + '">' + h(shown) + '</span>' +
+      '<span class="who"><span class="n2">' + h(v.filled ? v.label : 'Empty') + '</span>' +
+      '<span class="m2' + (!v.filled && want ? ' need' : '') + '">' + sub + '</span></span>' +
+      '<span class="pw">' + pillHTML(v) + ctl + '</span></summary>' + body + '</details>';
+  }
+
+  function paneHTML(s, views) {
+    var side = state.sides[s], out = '<section class="pane" data-side="' + s + '">';
+    for (var n = 0; n < STARTERS.length; n++) out += phoneRow(views[s][n], STARTERS[n], 'm' + s + 's' + n, false);
+    out += '<div class="panehead">Bench</div>';
+    for (var b = 0; b < side.bench.length; b++) {
+      var v = views[s][STARTERS.length + b] || viewOf(s, STARTERS.length + b);
+      out += phoneRow(v, 'BN ' + (b + 1), 'm' + s + 'b' + b, true);
+    }
+    return out + '</section>';
+  }
+
+  function tabsHTML(scored, totals, started) {
+    return '<div class="tabs" id="tabs">' + [0, 1].map(function (s) {
+      var nm = (state.sides[s].manager || (s ? 'NFC' : 'AFC')).split(' ')[0];
+      return '<button class="tab' + (s ? ' tab--nfc' : ' tab--afc') + '" data-go="' + s + '">' +
+        '<span class="tabc">' + (s ? 'NFC' : 'AFC') + '</span>' +
+        '<span class="tabn">' + h(nm) + '</span>' +
+        '<span class="num">' + fmt(started ? scored[s] : totals[s]) + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function markTab() {
+    var sw = $('swipe'), tabs = $('tabs');
+    if (!sw || !tabs) return;
+    var i = sw.clientWidth ? Math.round(sw.scrollLeft / sw.clientWidth) : 0;
+    Array.prototype.forEach.call(tabs.children, function (b, j) { b.classList.toggle('on', j === i); });
+  }
+
+  function slotHTML(a, b, spine, want, showPos, small, overflow, key) {
+    var any = a.filled || b.filled || a.ev.overridden.length || b.ev.overridden.length;
+    var detail = !any ? '' :
+      '<div class="slotdetail"><div><div class="sdh">' + h(a.filled ? a.label : 'Open spot') + '</div>' + sheetHTML(a) + '</div>' +
+      '<div class="spinefill"></div>' +
+      '<div><div class="sdh">' + h(b.filled ? b.label : 'Open spot') + '</div>' + sheetHTML(b) + '</div></div>';
+    return '<details class="slot' + (overflow ? ' tempslot' : '') + '" data-row="' + key + '"' +
+      (key === openRowKey ? ' open' : '') + '><summary class="sl">' +
+      halfHTML(a, 0, want, showPos, overflow) +
+      '<span class="spine"><span class="ps' + (small ? ' sm' : '') + '">' + h(spine) + '</span></span>' +
+      halfHTML(b, 1, want, showPos, overflow) + '</summary>' + detail + '</details>';
+  }
+
+  // ------------------------------------------------------------ positions and eligibility
+  /** The position of whoever is in a spot: the slot's own for starters, the player's for the bench. */
+  function playerPosAt(s, n) {
+    var slot = slotOf(s, n);
+    if (!isFilled(slot)) return '';
+    if (C.kindOf(slot.pos) === 'DEF') return 'DEF';
+    if (n < STARTERS.length && STARTERS[n] !== 'FLEX') return STARTERS[n];
+    if (n >= STARTERS.length && slot.pos) return slot.pos;
+    var hit = C.checkPlayer(PLAYERS, slot.name, ['QB', 'RB', 'WR', 'TE', 'K'], '');
+    return hit.exact.length ? hit.exact[0].pos : '';
+  }
+  function slotPosAt(n) { return n < STARTERS.length ? STARTERS[n] : ''; }
+  function fitsSlot(playerPos, slotPos) {
+    if (!slotPos || !playerPos) return true;
+    return C.allowedPositions(slotPos).indexOf(playerPos) >= 0;
+  }
+  function labelAt(s, n) {
+    var slot = slotOf(s, n);
+    if (!isFilled(slot)) return '(empty)';
+    return C.kindOf(slot.pos) === 'DEF' ? ((C.teamInfo(slot.team) || {}).name || slot.team) : slot.name;
+  }
+
+  // ------------------------------------------------------------ moving players
+  function refOf(s, n) { return slotOf(s, n).ref; }
+  function copySlot(from) { return { pos: from.pos || '', name: from.name || '', team: from.team || '', ov: from.ov || {}, ovw: from.ovw || {} }; }
+  function writeSlot(s, n, v) {
+    var ref = refOf(s, n);
+    ref.name = v ? v.name : ''; ref.team = v ? v.team : '';
+    ref.ov = v ? (v.ov || {}) : {}; ref.ovw = v ? (v.ovw || {}) : {};
+    if (n >= STARTERS.length) ref.pos = v ? (v.pos || '') : '';
+  }
+  function benchPut(side, s, v) {
+    for (var i = 0; i < side.bench.length; i++) {
+      if (!(side.bench[i].name || side.bench[i].team)) { side.bench[i] = v; return; }
+    }
+    side.bench.push(v);                                    // a temporary spot below BN 6
+  }
+  function logMove(s, a, b) {
+    var side = state.sides[s];
+    side.log = (side.log || []).concat([{ t: Date.now(), a: a, b: b }]).slice(-40);
+  }
+  /** Swap two spots. If the outgoing player cannot play the spot he is heading for,
+      that spot is left empty and he goes to the bench instead. */
+  function doMove(s, from, to) {
+    var side = state.sides[s];
+    var moving = copySlot(refOf(s, from)), incoming = copySlot(refOf(s, to));
+    var la = labelAt(s, from), lb = labelAt(s, to);
+    var movingPos = playerPosAt(s, from);
+    writeSlot(s, from, incoming.name || incoming.team ? incoming : null);
+    if (from >= STARTERS.length && (incoming.name || incoming.team)) refOf(s, from).pos = playerPosAt(s, to) || incoming.pos;
+    if (to >= STARTERS.length || fitsSlot(movingPos, slotPosAt(to))) {
+      writeSlot(s, to, (moving.name || moving.team) ? moving : null);
+      if (to >= STARTERS.length && (moving.name || moving.team)) refOf(s, to).pos = movingPos || moving.pos;
+    } else {
+      writeSlot(s, to, null);
+      if (moving.name || moving.team) { moving.pos = movingPos || moving.pos; benchPut(side, s, moving); }
+    }
+    compactBench(side); logMove(s, la, lb); closeSheet(); save(); render();
+  }
+  /** Bench a starter with nobody coming in. */
+  function doBenchOnly(s, n) {
+    var side = state.sides[s], moving = copySlot(refOf(s, n)), la = labelAt(s, n);
+    if (!(moving.name || moving.team)) return;
+    moving.pos = playerPosAt(s, n) || moving.pos;
+    writeSlot(s, n, null); benchPut(side, s, moving);
+    compactBench(side); logMove(s, la, 'the bench'); closeSheet(); save(); render();
+  }
+
+  // ------------------------------------------------------------ sheets (swap picker, player entry)
+  var sheetEl = null, sheetFrom = null;
+  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; sheetFrom = null; } }
+  function openSheet(title, sub, body, wide) {
+    closeSheet();
+    sheetEl = document.createElement('div');
+    sheetEl.className = 'modal';
+    sheetEl.innerHTML = '<div class="sheet' + (wide ? ' sheet--wide' : '') + '" role="dialog" aria-modal="true">' +
+      '<div class="shead"><b>' + h(title) + '</b><button class="x" aria-label="Close">×</button></div>' +
+      (sub ? '<div class="ssub">' + sub + '</div>' : '') + body + '</div>';
+    document.body.appendChild(sheetEl);
+    sheetEl.addEventListener('click', function (e) {
+      if (e.target === sheetEl || e.target.closest('.x')) closeSheet();
+    });
+    return sheetEl;
+  }
+  // Escape closes the suggestion list, then the swap sheet, before the browser
+  // gets a chance to close the whole dialog out from under you.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (ac.el && !ac.el.hidden) { closeAc(); e.preventDefault(); e.stopPropagation(); return; }
+    if (sheetEl) { closeSheet(); e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  function consequence(s, from, to) {
+    var movingName = labelAt(s, from), movingPos = playerPosAt(s, from);
+    var hasMoving = isFilled(slotOf(s, from)), hasTarget = isFilled(slotOf(s, to));
+    if (!hasMoving) return to >= STARTERS.length ? 'Comes up from the bench' : 'Leaves the ' + slotPosAt(to) + ' spot empty instead';
+    if (to >= STARTERS.length) return 'Straight swap';
+    if (!hasTarget) return 'Fills the empty ' + slotPosAt(to) + ' spot';
+    if (fitsSlot(movingPos, slotPosAt(to))) return 'Straight swap with the ' + slotPosAt(to) + ' spot';
+    return slotPosAt(to) + ' spot left empty — ' + movingName.split(' ').slice(-1)[0] + ' goes to the bench';
+  }
+
+  function openSwap(s, n) {
+    var here = slotOf(s, n), hereFilled = isFilled(here), opts = [], title;
+    var want = slotPosAt(n);
+    var usable = function (m) { return isFilled(slotOf(s, m)) && !lockedSlot(s, m); };
+
+    if (n < STARTERS.length) {
+      title = (hereFilled ? 'Swap the ' : 'Fill the ') + want + ' spot';
+      for (var i = STARTERS.length; i < STARTERS.length + state.sides[s].bench.length; i++) {
+        if (usable(i) && fitsSlot(playerPosAt(s, i), want))
+          opts.push({ to: i, band: 'On the bench', where: 'Bench' });
+      }
+      for (var j = 0; j < STARTERS.length; j++) {
+        if (j !== n && usable(j) && fitsSlot(playerPosAt(s, j), want))
+          opts.push({ to: j, band: 'In the starting lineup', where: STARTERS[j] + ' spot' });
+      }
+    } else {
+      title = hereFilled ? 'Move ' + labelAt(s, n) + ' into the lineup' : 'Fill this bench spot';
+      for (var k = 0; k < STARTERS.length; k++) {
+        if (isFilled(slotOf(s, k)) && lockedSlot(s, k)) continue;
+        if (!hereFilled || fitsSlot(playerPosAt(s, n), STARTERS[k]))
+          opts.push({ to: k, band: 'In the starting lineup', where: STARTERS[k] + ' spot' });
+      }
+    }
+
+    var sub = hereFilled
+      ? 'Currently ' + h(labelAt(s, n)) + (playerPosAt(s, n) ? ' · ' + h(playerPosAt(s, n)) : '')
+      : 'This spot is empty';
+
+    var lastBand = null, rows = opts.map(function (o) {
+      var note = consequence(s, n, o.to), head = '';
+      if (o.band !== lastBand) { lastBand = o.band; head = '<div class="ohead">' + o.band + '</div>'; }
+      var v = viewOf(s, o.to);
+      return head + '<button class="opt' + (note.indexOf('empty') > -1 ? ' opt--gap' : '') + '" data-to="' + o.to + '">' +
+        '<span class="obadge">' + h(playerPosAt(s, o.to) || '—') + '</span>' +
+        '<span class="oname">' + h(isFilled(slotOf(s, o.to)) ? labelAt(s, o.to) : 'Empty ' + o.where) +
+        '<small>' + h(o.where) + ' · ' + h(note) + '</small></span>' +
+        '<span class="opts num">' + (v.showPts ? fmt(v.points) : '—') + '</span></button>';
+    }).join('');
+    if (!opts.length && MODE !== 'commish') rows = '<div class="onone">Nobody else on this roster can play that spot.</div>';
+
+    if (MODE === 'commish') {
+      rows += '<div class="ohead">Or</div><button class="opt" data-act="edit">' +
+        '<span class="obadge">✎</span><span class="oname">' +
+        (hereFilled ? 'Change who this player is' : 'Type a player into this spot') +
+        '<small>Pick a different name from the player list</small></span>' +
+        '<span class="opts num">—</span></button>';
+    }
+    if (n < STARTERS.length && hereFilled && !lockedSlot(s, n)) {
+      rows += '<div class="ohead">Or</div><button class="opt opt--gap" data-act="bench">' +
+        '<span class="obadge">BN</span><span class="oname">Move ' + h(labelAt(s, n)) + ' to the bench' +
+        '<small>Nobody comes in — the ' + want + ' spot is left empty</small></span>' +
+        '<span class="opts num">—</span></button>';
+    }
+
+    openSheet(title, sub, '<div class="slist">' + rows + '</div>');
+    sheetFrom = { s: s, n: n };
+    sheetEl.addEventListener('click', function (e) {
+      var opt = e.target.closest('.opt'); if (!opt || !sheetFrom) return;
+      var f = sheetFrom;
+      if (opt.dataset.act === 'edit') openPlayerEdit(f.s, f.n);
+      else if (opt.dataset.act === 'bench') doBenchOnly(f.s, f.n);
+      else doMove(f.s, f.n, Number(opt.dataset.to));
+    });
+    var first = sheetEl.querySelector('.opt, .x'); if (first) first.focus();
+  }
+
+  /** Commissioner: type a different player straight into a spot. */
+  function openPlayerEdit(s, n) {
+    var slot = slotOf(s, n), isDef = C.kindOf(slot.pos) === 'DEF';
+    var lab = n < STARTERS.length ? STARTERS[n] : 'BN ' + (n - STARTERS.length + 1);
+    var teamOpts = '<option value=""></option>' + C.TEAMS.map(function (t) {
+      return '<option' + (t.abbr === slot.team ? ' selected' : '') + '>' + t.abbr + '</option>';
+    }).join('');
+    var posOpts = BENCH_POS.map(function (p) { return '<option' + (p === slot.pos ? ' selected' : '') + '>' + p + '</option>'; }).join('');
+    var body = '<div class="pane">' +
+      (n >= STARTERS.length ? '<label class="fld"><span>Position</span><select data-s="' + s + '" data-n="' + n + '" data-f="pos">' + posOpts + '</select></label>' : '') +
+      '<label class="fld"><span>' + h(lab) + '</span><input class="name" type="text" autocomplete="off" spellcheck="false" ' +
+      'data-s="' + s + '" data-n="' + n + '" data-f="name" value="' + h(isDef ? (slot.name || slot.team) : slot.name) + '" placeholder="Player name"></label>' +
+      '<label class="fld"><span>Team</span><select data-s="' + s + '" data-n="' + n + '" data-f="team">' + teamOpts + '</select></label>' +
+      '<p class="note">Type to search the player list. Empty the name to clear the spot. For a defence, type the team.</p></div>' +
+      '<div class="sfoot"><button class="btn" data-act="doneEdit">Done</button></div>';
+    openSheet(slot.name || slot.team ? 'Change this player' : 'Add a player', lab + ' · ' + sideLabel(s), body);
+    bindEditing(sheetEl);
+    sheetEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="doneEdit"]')) { compactBench(state.sides[s]); save(); closeSheet(); render(); }
+    });
+    var inp = sheetEl.querySelector('input[data-f="name"]'); if (inp) { inp.focus(); inp.select(); }
+  }
+
+  // ------------------------------------------------------------ drawing the page
+  function previewLabel() {
+    if (!PREVIEW) return '';
+    if (PREVIEW.mode === 'view') return 'the league';
+    return (state.sides[PREVIEW.side].manager || (PREVIEW.side ? 'the NFC finalist' : 'the AFC finalist')) +
+      ' \u00b7 ' + (PREVIEW.side ? 'NFC' : 'AFC');
+  }
+  function startPreview(what) {
+    var snap = PREVIEW ? PREVIEW.snapshot : JSON.parse(JSON.stringify(state));
+    if (what === 'commish') return endPreview();
+    PREVIEW = { mode: what === 'view' ? 'view' : 'team', side: what === 'nfc' ? 1 : 0, snapshot: snap };
+    MODE = PREVIEW.mode; MY_SIDE = PREVIEW.side; builtMode = '';
+    render();
+  }
+  function endPreview() {
+    if (!PREVIEW) return;
+    state = tidy(PREVIEW.snapshot);     // throw away anything poked at while previewing
+    PREVIEW = null; MODE = 'commish'; MY_SIDE = 0; builtMode = '';
+    render();
+  }
+
+  function barHTML() {
+    if (MODE === 'commish') {
+      return '<span class="who2">Commissioner</span><span class="sub">Both lineups editable, nothing locks</span>' +
+        '<span class="sub">Season</span><select id="selYear" aria-label="Season"></select>' +
+        '<span class="sub">Week</span><select id="selWeek" aria-label="NFL week"></select>' +
+        '<span class="sub">Preview</span><select id="selPreview" aria-label="Preview the card as someone else sees it">' +
+        '<option value="commish">Commissioner</option>' +
+        '<option value="afc">AFC finalist</option>' +
+        '<option value="nfc">NFC finalist</option>' +
+        '<option value="view">League view</option></select>' +
+        '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+        '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
+        '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
+        '<button class="btn" id="btnShare" data-act="share">Share links</button></span>';
+    }
+    if (MODE === 'team') {
+      return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
+        '<span class="sub">You can move your own players until each game kicks off</span>' +
+        '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+        '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
+        '<button class="btn" id="btnShare" data-act="share">Lock in my lineup</button></span>';
+    }
+    return '<span class="who2">League view</span><span class="sub">Read-only — shared by the commissioner</span>' +
+      '<span class="sp"><button class="btn btn--ghost" id="btnRefresh" data-act="refresh">Refresh stats</button>' +
+      '<button class="btn btn--ghost" data-act="rules">Scoring</button></span>';
+  }
+
+  function fillPeriodPickers() {
+    var yr = $('selYear'), wk = $('selWeek');
+    if (wk && !wk.options.length) {
+      var w = '';
+      for (var i = 1; i <= 18; i++) w += '<option value="' + i + '">' + i + '</option>';
+      wk.innerHTML = w;
+    }
+    if (yr) {
+      // Newest entry is always the season in progress when the card is opened.
+      var now = new Date(), cur = now.getFullYear() - (now.getMonth() < 2 ? 1 : 0), years = [];
+      for (var k = 0; k < 5; k++) years.push(cur - k);
+      if (years.indexOf(state.season) < 0) years.push(state.season);
+      years.sort(function (a, b) { return b - a; });
+      var want = years.join(',');
+      if (yr.getAttribute('data-years') !== want) {
+        yr.setAttribute('data-years', want);
+        yr.innerHTML = years.map(function (y) { return '<option>' + y + '</option>'; }).join('');
+      }
+      yr.value = String(state.season);
+    }
+    if (wk) wk.value = String(state.week);
+  }
+
+  /** Redraw without losing the cell the commissioner is typing in. */
+  function withFocus(fn) {
+    var a = document.activeElement, keep = null;
+    if (a && a.getAttribute && a.hasAttribute && a.hasAttribute('data-k')) {
+      keep = { s: a.getAttribute('data-s'), n: a.getAttribute('data-n'), k: a.getAttribute('data-k') };
+    }
+    fn();
+    if (!keep) return;
+    var el = document.querySelector('[data-s="' + keep.s + '"][data-n="' + keep.n + '"][data-k="' + keep.k + '"]');
+    if (el && document.activeElement !== el) el.focus();
+  }
+
+  var builtMode = '';
+  function build() { builtMode = ''; render(); }
+
+  function render() {
+    if (builtMode !== MODE) {
+      builtMode = MODE;
+      document.body.className = 'mode-' + MODE;
+      $('bar').className = 'bar' + (MODE === 'team' ? (MY_SIDE ? ' bar--nfc' : ' bar--afc') : '');
+      $('bar').innerHTML = barHTML();
+      $('modeTag').textContent = MODE === 'commish' ? 'Commissioner' : MODE === 'team' ? 'Finalist' : 'League view';
+    }
+    fillPeriodPickers();
+    $('wkLabel').innerHTML = (state.week >= CHAMPIONSHIP_WEEK ? 'Championship &middot; ' : '') + h(state.season) + ' Week ' + h(state.week);
+
+    // Which row is open: the DOM is the truth, but two can be open for an instant
+    // while the accordion catches up, so prefer the one that was just opened.
+    var open = document.querySelectorAll('details.slot[open]');
+    if (!open.length) openRowKey = '';
+    else if (open.length === 1) openRowKey = open[0].getAttribute('data-row');
+    else {
+      var keys = Array.prototype.map.call(open, function (d) { return d.getAttribute('data-row'); });
+      var fresh = keys.filter(function (k) { return k !== openRowKey; });
+      openRowKey = fresh.length ? fresh[fresh.length - 1] : openRowKey;
+    }
+
+    // --- the two lineups, side by side
+    var totals = [0, 0], scored = [0, 0], notes = [], typed = [false, false], gaps = [];
+    var views = [[], []];
+    for (var s = 0; s < 2; s++) {
+      for (var n = 0; n < STARTERS.length + state.sides[s].bench.length; n++) {
+        var v = viewOf(s, n);
+        v.flag = flagFor(v);
+        views[s][n] = v;
+        if (n < STARTERS.length) {
+          totals[s] += v.projected; scored[s] += v.scored;
+          if (!v.filled) gaps.push((s ? 'NFC' : 'AFC') + ' ' + STARTERS[n]);
+        }
+        if (v.ev.overridden.length) typed[s] = true;
+        collectNotes(v, notes);
+      }
+    }
+
+    narrow = isNarrow();
+    var ladder = '';
+    if (narrow) {
+      // one team per page, swiped sideways; the bench rides along inside each page
+      ladder = tabsHTML(scored, totals, scored[0] + scored[1] > 0) +
+        '<div class="swipe" id="swipe">' + paneHTML(0, views) + paneHTML(1, views) + '</div>';
+    } else {
+      for (var n2 = 0; n2 < STARTERS.length; n2++) {
+        ladder += slotHTML(views[0][n2], views[1][n2], STARTERS[n2], STARTERS[n2], false, false, false, 's' + n2);
+      }
+    }
+    var sw0 = $('swipe');
+    var wasOn = (sw0 && sw0.clientWidth) ? Math.round(sw0.scrollLeft / sw0.clientWidth) : 0;
+    withFocus(function () { $('ladder').innerHTML = ladder; });
+    $('ladder').className = narrow ? 'phone' : 'ladder';
+    $('benchwrap').hidden = narrow;
+    var sw = $('swipe');
+    if (sw) {                                   // stay on the team you were looking at
+      if (wasOn) sw.scrollLeft = wasOn * sw.clientWidth;
+      sw.addEventListener('scroll', markTab, { passive: true });
+      markTab();
+    }
+
+    var rows = '', count = Math.max(state.sides[0].bench.length, state.sides[1].bench.length, BENCH_SPOTS);
+    if (narrow) count = 0;
+    for (var b = 0; b < count; b++) {
+      var over = b >= BENCH_SPOTS, nb = STARTERS.length + b;
+      rows += slotHTML(views[0][nb] || viewOf(0, nb), views[1][nb] || viewOf(1, nb),
+        over ? 'TEMP' : 'BN ' + (b + 1), null, true, true, over, 'b' + b);
+    }
+    withFocus(function () { $('benchRows').innerHTML = rows; });
+    $('benchCount').textContent = count > BENCH_SPOTS ? BENCH_SPOTS + ' spots each, plus a temporary spot' : BENCH_SPOTS + ' spots each';
+
+    // --- headline
+    var started = scored[0] + scored[1] > 0 || anyState('in') || anyState('post');
+    var done = !neededGames().some(function (g) { return g.state !== 'post'; }) && neededGames().length > 0;
+    for (var t = 0; t < 2; t++) {
+      $('tn' + t).textContent = state.sides[t].manager || (t ? 'Second finalist' : 'First finalist');
+      $('tv' + t).textContent = fmt(started ? scored[t] : totals[t]);
+      var hasProj = Math.abs(totals[t] - scored[t]) > 0.004;
+      $('tp' + t).hidden = !(started && hasProj);
+      $('tp' + t).textContent = 'Proj ' + fmt(totals[t]);
+    }
+    $('midLab').textContent = !started ? 'Projected' : done ? 'Final' : 'In progress';
+
+    // --- gaps, notes, status
+    var warn = $('warn');
+    warn.hidden = !gaps.length;
+    if (gaps.length && gaps.length <= 4) warn.textContent = 'Lineup incomplete — ' + gaps.join(', ') + (gaps.length > 1 ? ' spots are empty' : ' spot is empty');
+    else if (gaps.length) {
+      var afc = gaps.filter(function (g) { return g.indexOf('AFC') === 0; }).length, parts = [];
+      if (afc) parts.push(afc + ' AFC');
+      if (gaps.length - afc) parts.push((gaps.length - afc) + ' NFC');
+      warn.textContent = 'Lineup incomplete — ' + parts.join(' and ') + ' starting spots still empty';
+    }
+
+    var seen = {};
+    $('notes').innerHTML = notes.filter(function (x) { if (seen[x.t]) return false; seen[x.t] = 1; return true; })
+      .map(function (x) { return '<li' + (x.plain ? ' class="plain"' : '') + '>' + h(x.t) + '</li>'; }).join('');
+
+    var status = h(state.season) + ' season. ';
+    if (feed.loading) status += 'Getting stats…';
+    else if (feed.updatedAt) status += (anyState('in') ? '<span class="livedot"></span>Live. ' : '') + 'Updated ' + h(feed.updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '.';
+    if (SYNCON && MODE !== 'commish' && RELAY && feed.updatedAt && RELAY.asOf &&
+        Math.abs(+feed.updatedAt - RELAY.asOf) < 1000) {
+      var age = relayAge();
+      status += ' \u00b7 scores from the commissioner, ' + h(age) +
+        ((Date.now() - RELAY.asOf) > 10 * 60000 ? ' <strong>(may be out of date)</strong>' : '');
+    }
+    $('status').innerHTML = status;
+    if ($('btnRefresh')) $('btnRefresh').disabled = feed.loading;
+
+    renderNotice(typed);
+    syncSetup();
+  }
+
+  /** Keep the open Setup dialog in step with what typing a name worked out. */
+  function setVal(el, v) {
+    if (!el) return;
+    if (document.activeElement !== el && el.value !== String(v)) el.value = v;
+  }
+  function syncSetup() {
+    var dlg = $('dlgSetup');
+    if (!dlg || !dlg.open) return;
+    Array.prototype.forEach.call($('setupBody').querySelectorAll('[data-s]'), function (el) {
+      var si = Number(el.getAttribute('data-s')), f = el.getAttribute('data-f');
+      if (f === 'manager') return setVal(el, state.sides[si].manager);
+      if (!el.hasAttribute('data-n')) return;
+      var slot = slotOf(si, Number(el.getAttribute('data-n')));
+      if (f === 'team') setVal(el, slot.team);
+      else if (f === 'pos') setVal(el, slot.pos);
+      else if (f === 'name') setVal(el, C.kindOf(slot.pos) === 'DEF'
+        ? (slot.name || (C.teamInfo(slot.team) || {}).name || '') : slot.name);
+    });
+  }
+
+  function flagFor(v) {
+    if (!v.filled) return false;
+    if (v.kind === 'DEF') return !!v.slot.name;
+    return !!(listApplies() && checkName(v.slot).problem);
+  }
+  function collectNotes(v, notes) {
+    if (!v.filled) {
+      var chk0 = (v.slot.name && v.kind !== 'DEF' && listApplies()) ? checkName(v.slot) : null;
+      if (chk0 && chk0.problem) notes.push({ t: chk0.problem });
+      return;
+    }
+    var started = v.game.state === 'in' || v.game.state === 'post';
+    var chk = (v.kind !== 'DEF' && listApplies()) ? checkName(v.slot) : null;
+    if (v.kind === 'DEF' && v.slot.name) chk = { problem: '"' + v.slot.name + '" is not an NFL team. Type a team such as Broncos or Denver.' };
+    if (chk && chk.problem) notes.push({ t: chk.problem });
+    if (v.kind !== 'DEF' && v.ev.live.matchedName && C.norm(v.ev.live.matchedName) !== C.norm(v.slot.name))
+      notes.push({ plain: true, t: v.slot.name + ': reading stats for ' + v.ev.live.matchedName + '.' });
+    if (started && !teamData(v.slot.team)) notes.push({ t: v.label + ': the ' + v.slot.team + ' game stats did not load.' });
+    else if (v.kind !== 'DEF' && started && !v.ev.live.found)
+      notes.push({ plain: true, t: v.slot.name + ' is not in the ' + v.slot.team + ' box score. That is normal for a player with no stats; otherwise check the spelling and team.' });
+    v.ev.flags.forEach(function (f) { notes.push({ t: v.label + ': ' + f }); });
+  }
+
+  function renderNotice(typed) {
+    var notice = '';
+    if (PREVIEW) {
+      notice += '<div class="notice notice--preview"><p><strong>Preview \u2014 this is what ' + h(previewLabel()) +
+        ' sees.</strong> Nothing you do here is saved, and your own card is untouched. ' +
+        '<button class="btn btn--ghost" data-act="endPreview">Back to commissioner</button></p></div>';
+    }
+    var blankCard = MODE === 'commish' && !state.sides.some(function (side) {
+      return side.starters.concat(side.bench).some(function (x) { return x.name || x.team; });
+    });
+    if (blankCard) {
+      notice += '<div class="notice notice--help"><p><strong>Were you sent a lineup code?</strong> Paste it below and your lineup opens, ready to set.</p>' +
+        '<p><textarea id="seedCode" rows="2" aria-label="Lineup code from your commissioner" placeholder="Paste the code here"></textarea></p>' +
+        '<p><button class="btn btn--main" data-act="useCode">Open my lineup</button> <span id="seedMsg"></span></p>' +
+        '<p class="help">Setting the card up yourself? Ignore this — it goes away once you enter a player. Use <strong>Set up rosters</strong>.</p></div>';
+    }
+    if (MODE === 'team') {
+      notice += '<div class="notice notice--help"><p>Use the swap button on your own players to move them to and from the bench. ' +
+        'A player locks as soon as his game kicks off. When you are done, choose <strong>Lock in my lineup</strong> and send the code to your commissioner.</p>' +
+        (feed.updatedAt ? '' : '<p>Kickoff times have not loaded yet, so nothing is locked. Refresh before making changes on game day.</p>') + '</div>';
+    }
+    if (typed && (typed[0] || typed[1]) && MODE === 'commish') {
+      notice += '<div class="notice"><p>Some stats on this card were typed in by hand. ' +
+        [0, 1].filter(function (i) { return typed[i]; }).map(function (i) {
+          return '<button class="btn btn--ghost" data-act="clear" data-s="' + i + '">Clear typed-in stats for ' + h(sideLabel(i)) + '</button>';
+        }).join(' ') + '</p></div>';
+    }
+    if (feed.errors.length) {
+      notice += '<div class="notice"><p><strong>Some stats could not be loaded.</strong> ' + h(feed.errors.join('; ')) + '.</p>' +
+        '<p>If this keeps happening, the network you are on may be blocking espn.com. You can still type any stat in by hand.</p></div>';
+    }
+    if (feed.projError && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
+      notice += '<div class="notice"><p><strong>Projections could not be loaded</strong> (' + h(feed.projError) + '). Scores are not affected; players whose games have not started show 0.00.</p></div>';
+    }
+    if (feed.now && feed.now.season !== state.season) {
+      notice += '<div class="notice"><p>This card is set to the ' + h(state.season) + ' season, week ' + h(state.week) + '. <button class="btn btn--ghost" data-act="gonow">Switch to ' + h(feed.now.season) + ', week ' + CHAMPIONSHIP_WEEK + '</button></p></div>';
+    }
+    $('notice').innerHTML = notice;
+  }
+
+  function update() { render(); }
+
+  // tapping a conference tab slides to that team
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go]'); if (!t || !$('swipe')) return;
+    var pane = $('swipe').children[Number(t.getAttribute('data-go'))];
+    if (pane) $('swipe').scrollTo({ left: pane.offsetLeft, behavior: 'smooth' });
+  });
+
+  // the swap control on any row
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-swap]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var q = b.getAttribute('data-swap').split('-');
+    openSwap(Number(q[0]), Number(q[1]));
+  });
+  // one row open at a time
+  document.addEventListener('toggle', function (e) {
+    var d = e.target; if (!d.classList || !d.classList.contains('slot')) return;
+    if (!d.open) { if (openRowKey === d.getAttribute('data-row')) openRowKey = ''; return; }
+    openRowKey = d.getAttribute('data-row');
+    if (d.closest('#benchRows')) { var bw = $('benchwrap'); if (bw) bw.open = true; }
+    Array.prototype.forEach.call(document.querySelectorAll('details.slot[open]'), function (o) { if (o !== d) o.open = false; });
+  }, true);
+
+  // ------------------------------------------------------------ player suggestions and checks
+  function listApplies() { return PLAYERS.length > 0 && PL.season === state.season; }
+  var checkMemo = {};
+  function checkName(slot) {
+    var key = slot.pos + '|' + slot.name + '|' + slot.team;
+    if (!checkMemo[key]) checkMemo[key] = C.checkPlayer(PLAYERS, slot.name, C.allowedPositions(slot.pos), slot.team);
+    return checkMemo[key];
+  }
+  var ac = { el: null, input: null, items: [], active: -1, closing: null };
+  function acEl() {
+    if (ac.el) return ac.el;
+    ac.el = document.createElement('ul'); ac.el.className = 'ac'; ac.el.id = 'acList'; ac.el.setAttribute('role', 'listbox'); ac.el.hidden = true;
+    document.body.appendChild(ac.el);
+    ac.el.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the cursor in the cell
+    ac.el.addEventListener('click', function (e) { var li = e.target.closest('li[data-i]'); if (li) pick(ac.items[Number(li.getAttribute('data-i'))]); });
+    return ac.el;
+  }
+  function drawAc() {
+    var el = acEl(), t = ac.input, html = '';
+    ac.items.forEach(function (p, i) {
+      if (!p.inPos && (i === 0 || ac.items[i - 1].inPos)) html += '<li class="ac__sep">Other positions</li>';
+      html += '<li role="option" data-i="' + i + '" class="' + (p.inPos ? '' : 'is-other') + (i === ac.active ? ' is-active' : '') + '" aria-selected="' + (i === ac.active) + '"><span>' + h(p.name) + '</span><span class="ac__m">' + h(p.pos) + ' ' + h(p.team) + '</span></li>';
+    });
+    if (!ac.items.length) html = '<li class="ac__none">' + h(ac.none) + '</li>';
+    el.innerHTML = html; el.hidden = false;
+    // The list is fixed to the viewport, so it lands under its own box whether it is
+    // sitting in the page, in a dialog or in a sheet, and it flips up when the bottom is tight.
+    var r = t.getBoundingClientRect(), w = Math.max(r.width, 236);
+    el.style.minWidth = w + 'px';
+    el.style.left = Math.max(4, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    var tall = Math.min(el.scrollHeight + 2, 262);
+    var room = window.innerHeight - r.bottom;
+    el.style.top = (room < tall + 8 && r.top > tall + 8 ? r.top - tall - 1 : r.bottom + 1) + 'px';
+    t.setAttribute('aria-expanded', 'true');
+  }
+  function openAc(t) {
+    var slot = slotOf(Number(t.getAttribute('data-s')), Number(t.getAttribute('data-n')));
+    var isDef = C.kindOf(slot.pos) === 'DEF';
+    if (!PLAYERS.length && !isDef) return;
+    clearTimeout(ac.closing);
+    var q = t.value.trim();
+    if (!q) { closeAc(); return; }
+    ac.input = t; ac.active = -1;
+    var host = t.closest('dialog') || t.closest('.modal') || document.body;
+    if (acEl().parentNode !== host) host.appendChild(ac.el);
+    if (isDef) ac.items = C.suggestTeams(q, 8);
+    else {
+      ac.items = C.suggestPlayers(PLAYERS, q, C.allowedPositions(slot.pos), 8);
+      if (slot.bench && !slot.pos) { // an unset bench spot can also hold a defense
+        var teams = C.suggestTeams(q, 3), cut = ac.items.findIndex(function (x) { return !x.inPos; });
+        ac.items = cut < 0 ? ac.items.concat(teams) : ac.items.slice(0, cut).concat(teams, ac.items.slice(cut));
+      }
+    }
+    ac.none = isDef ? 'No NFL team matches.' : 'No listed player matches. You can still type the name in full.';
+    if (!ac.items.length && q.length < 3) { closeAc(); return; }
+    drawAc();
+  }
+  function closeAc() {
+    if (ac.input) ac.input.setAttribute('aria-expanded', 'false');
+    if (ac.el) ac.el.hidden = true;
+    ac.input = null; ac.items = []; ac.active = -1;
+  }
+  function pick(p) {
+    var t = ac.input; if (!t || !p) return;
+    var slot = slotOf(Number(t.getAttribute('data-s')), Number(t.getAttribute('data-n'))), ref = slot.ref;
+    var teamChanged = false;
+    if (p.pos === 'DEF') {
+      if (ref.team !== p.team) { resetTyped(ref); teamChanged = true; }
+      ref.team = p.team; ref.name = '';
+      if (slot.bench) ref.pos = 'DEF';
+    } else {
+      if (ref.name !== p.name) resetTyped(ref);
+      ref.name = p.name;
+      if (listApplies() && ref.team !== p.team) { ref.team = p.team; resetTyped(ref); teamChanged = true; }
+      if (slot.bench && (!ref.pos || C.allowedPositions(ref.pos).indexOf(p.pos) < 0)) ref.pos = p.pos;
+    }
+    t.value = p.name; closeAc(); save(); update();
+    if (teamChanged) refresh(false);
+  }
+  function bindEditing(el) {
+    if (!el || el.__bound) return; el.__bound = true;
+    el.addEventListener('input', function (e) { if (e.target.getAttribute('data-f') === 'name') openAc(e.target); });
+    el.addEventListener('focusout', function (e) {
+      if (e.target !== ac.input) return;
+      clearTimeout(ac.closing); ac.closing = setTimeout(closeAc, 220); // leaves time for a tap on a suggestion
+    });
+    el.addEventListener('focusout', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-k')) setTimeout(update, 0); });
+    el.addEventListener('scroll', closeAc, true);
+    el.addEventListener('change', onEdit);
+    el.addEventListener('keydown', onEditKey);
+  }
+  window.addEventListener('resize', closeAc);
+  // rotating a phone, or dragging a window past the breakpoint, swaps the layout
+  window.addEventListener('resize', function () { if (isNarrow() !== narrow) render(); });
+
+  // ------------------------------------------------------------ editing
+  function onEdit(e) {
+    var t = e.target, s = Number(t.getAttribute('data-s')), f = t.getAttribute('data-f'), k = t.getAttribute('data-k');
+    if (f === 'manager') { state.sides[s].manager = t.value.trim(); save(); update(); return; }
+    if (!t.hasAttribute('data-n')) return;
+    var n = Number(t.getAttribute('data-n')), slot = slotOf(s, n), ref = slot.ref;
+    if (k) {
+      var live = C.evalSlot({ pos: slot.pos, name: slot.name, team: slot.team, ov: {} }, teamData(slot.team), state.rules).stats[k];
+      var v = t.value.trim();
+      if (v === '' || !isFinite(Number(v)) || Number(v) === live) delete ref.ov[k]; else ref.ov[k] = Number(v);
+      save(); update(); return;
+    }
+    var filledTeam = false;
+    if (f === 'name' && C.kindOf(slot.pos) === 'DEF') {
+      // Defense box: any way of naming the team works ("Broncos", "Denver", "DEN").
+      var txt = t.value.trim(), ab = C.defenseTeam(txt);
+      if (!txt) { if (ref.team) resetTyped(ref); ref.team = ''; ref.name = ''; }
+      else if (ab) { if (ab !== ref.team) { resetTyped(ref); filledTeam = true; } ref.team = ab; ref.name = ''; }
+      else ref.name = txt; // not a team: keep what was typed and flag it
+    } else if (f === 'name') {
+      var nm = t.value.trim(); if (nm !== ref.name) resetTyped(ref); ref.name = nm;
+      // An unset bench spot holding a team name becomes a defense.
+      if (slot.bench && !ref.pos && nm && C.defenseTeam(nm) && !(listApplies() && C.checkPlayer(PLAYERS, nm, C.allowedPositions(''), '').known)) {
+        ref.pos = 'DEF'; ref.team = C.defenseTeam(nm); ref.name = ''; filledTeam = true; nm = '';
+      }
+      // A name that matches exactly one listed player brings his team (and bench position) with it.
+      if (nm && listApplies()) {
+        var hit = C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.pos), '').exact;
+        if (hit.length === 1) {
+          if (C.norm(hit[0].name) === C.norm(nm)) ref.name = hit[0].name; // tidy capitals and punctuation
+          if (!ref.team) { ref.team = hit[0].team; filledTeam = true; }
+          if (slot.bench && !ref.pos) ref.pos = hit[0].pos;
+        }
+      }
+    }
+    else if (f === 'team') { if (t.value !== ref.team) resetTyped(ref); ref.team = t.value; if (C.kindOf(slot.pos) === 'DEF') ref.name = ''; }
+    else if (f === 'pos') { if (t.value !== ref.pos) resetTyped(ref); ref.pos = t.value; if (t.value === 'DEF') ref.name = ''; }
+    else return;
+    save(); update();
+    if (f === 'team' || filledTeam) refresh(false);
+  }
+  function onEditKey(e) {
+    if (ac.input === e.target && ac.el && !ac.el.hidden) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!ac.items.length) return;
+        ac.active = (ac.active + (e.key === 'ArrowDown' ? 1 : -1) + ac.items.length + (ac.active < 0 && e.key === 'ArrowUp' ? 1 : 0)) % ac.items.length;
+        drawAc(); e.preventDefault(); return;
+      }
+      if (e.key === 'Enter' && ac.active >= 0) { pick(ac.items[ac.active]); e.preventDefault(); return; }
+      if (e.key === 'Escape') { closeAc(); e.preventDefault(); return; }
+    }
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || !e.target.hasAttribute('data-n')) return;
+    closeAc();
+    var t = e.target, sel = '[data-s="' + t.getAttribute('data-s') + '"][data-n="' + (Number(t.getAttribute('data-n')) + 1) + '"]' +
+      (t.hasAttribute('data-k') ? '[data-k="' + t.getAttribute('data-k') + '"]' : '[data-f="name"]');
+    var next = document.querySelector(sel);
+    e.preventDefault();
+    if (next && !next.disabled) next.focus(); else t.blur();
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'refresh') refresh(true);
+    else if (act === 'rules') openRules();
+    else if (act === 'share') {
+      if (MODE !== 'team') { openShare(); return; }
+      var code = packLink('r', MY_SIDE, RETURN_SIDE);
+      copyText(code).then(function () { shareNote = 'Copied. Paste it into an email or text to your commissioner.'; openShare(); },
+        function () { shareNote = ''; openShare(); var t = $('outCode'); if (t) { t.focus(); t.select(); } });
+    }
+    else if (act === 'useCode') {
+      try { startFromCode($('seedCode').value); }
+      catch (err) { $('seedMsg').textContent = 'That code could not be read (' + (err.message || err) + ').'; }
+    }
+    else if (act === 'endPreview') endPreview();
+    else if (act === 'setup') openSetup();
+    else if (act === 'gonow' && feed.now) setPeriod(feed.now.season, CHAMPIONSHIP_WEEK);
+    else if (act === 'clear') {
+      var s = Number(el.getAttribute('data-s'));
+      state.sides[s].starters.concat(state.sides[s].bench).forEach(function (x) { x.ov = {}; });
+      save(); update();
+    }
+  });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-close]'); if (b) b.closest('dialog').close(); });
+
+  // Season and week pickers live in the mode bar, which is redrawn when the mode changes.
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'selPreview') startPreview(e.target.value);
+    else if (e.target.id === 'selWeek') setPeriod(state.season, Number(e.target.value) || state.week);
+    else if (e.target.id === 'selYear') setPeriod(Number(e.target.value) || state.season, state.week);
+  });
+  function applyMode() {
+    document.title = MODE === 'team' ? 'My championship lineup' : 'Championship Score Card';
+  }
+  /** A finalist pasted the code his commissioner emailed him: switch this page over to his lineup. */
+  function startFromCode(code) {
+    fromCode(String(code).trim());
+    save(); applyMode(); build(); feed.key = ''; refresh(true);
+  }
+
+  // ------------------------------------------------------------ sharing: links out, lineups back
+  function realPage() { return /^(https?|file):$/.test(location.protocol); }
+  function inPreview() {
+    if (!realPage()) return true;
+    try { return window.top !== window.self; } catch (e) { return true; }
+  }
+  function isHosted() {
+    return /^https?:$/.test(location.protocol) && !!location.hostname && !inPreview();
+  }
+  function previewWarning() {
+    return '<p class="warnbox"><strong>You are looking at a preview of this card, not the file itself.</strong> ' +
+      'Saving files and copying links are turned off in a preview, so these buttons will do nothing here. ' +
+      'Download the card, open it from your own computer, and everything on this screen works.</p>';
+  }
+  function baseUrl() {
+    var pub = String(state.pub || '').trim();
+    return (pub || location.href).split('#')[0];
+  }
+  function linkFor(kind, side) { return baseUrl() + '#' + kind + '=' + packLink(kind, side); }
+  function whenText(ms) { try { return new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+  function logHTML(side) {
+    var log = side.log || [];
+    if (!log.length) return '<p class="help">No changes yet.</p>';
+    return '<ul class="log">' + log.slice().reverse().map(function (e) {
+      return '<li>' + h(whenText(e.t)) + ' \u2014 swapped ' + h(e.a) + ' and ' + h(e.b) + '</li>';
+    }).join('') + '</ul>';
+  }
+  function sideLabel(i) { return state.sides[i].manager || (i ? 'the second finalist' : 'the first finalist'); }
+
+  function syncHTML() {
+    var S = window.FFSYNC;
+    if (!S || !S.configured()) return '';
+    var out = '<h3>The league copy</h3>';
+    if (SYNCMSG) out += '<p class="warnbox">' + h(SYNCMSG) + '</p>';
+
+    if (SYNCLINKS) {
+      out += '<p class="help">Published. <strong>These are shown once.</strong> Send each finalist his own line \u2014 ' +
+        'the link if his mail client behaves, the code if it does not. Keep the commissioner line to yourself: ' +
+        'whoever opens it becomes the commissioner.</p>';
+      [['side0', sideLabel(0) + ' \u2014 AFC'], ['side1', sideLabel(1) + ' \u2014 NFC'],
+       ['league', 'The league (read-only)'], ['owner', 'You \u2014 keep private']].forEach(function (r) {
+        var k = r[0], lk = SYNCLINKS.links[k], cd = SYNCLINKS.codes[k];
+        out += '<p><strong>' + h(r[1]) + '</strong><br>' +
+          '<input type="text" readonly value="' + h(lk) + '" style="width:100%" onclick="this.select()">' +
+          (cd ? '<br><span class="help">or the code <code>' + h(cd) + '</code></span>' : '') + '</p>';
+      });
+      return out;
+    }
+
+    if (SYNCON) {
+      out += '<p class="help">This card is live. Lineup changes save themselves and everyone with a link sees them.' +
+        (MODE === 'commish' ? ' Your scores are being relayed to the league for anyone whose browser cannot reach ESPN.' : '') + '</p>';
+      if (MODE === 'commish') {
+        out += '<p><button class="btn" data-f="relayNow">Push scores to the league now</button> ' +
+          '<span class="help">' + (RELAY && RELAY.asOf ? 'last pushed ' + h(relayAge()) : 'not pushed yet') + '</span></p>';
+      }
+      return out;
+    }
+
+    out += '<p class="help">Publishing puts this matchup in the league database. Each finalist then gets his own link ' +
+      '(and a short code as a backup), edits his lineup, and it saves itself \u2014 no files, no codes to paste back.</p>' +
+      '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>' +
+      '<h3>Were you sent a code?</h3>' +
+      '<p class="help">Paste the link or type the code you were sent, such as <code>NFC-7KQ2MN4P-X3H9RT2WQ</code>.</p>' +
+      '<p><input type="text" id="inJoin" placeholder="NFC-\u2026 or a pasted link" style="width:100%"> ' +
+      '<button class="btn" data-f="joinGo">Open it</button> <span id="joinMsg" class="help"></span></p>';
+    return out;
+  }
+
+  function shareHTML() {
+    if (MODE === 'team') {
+      var mine = state.sides[MY_SIDE], myCode = packLink('r', MY_SIDE, RETURN_SIDE);
+      var to = String(state.email || '').trim();
+      var subject = (mine.manager || 'My') + ' lineup \u2014 ' + state.season + ' week ' + state.week;
+      var body = 'My lineup is locked in. Paste the code below into the card.\n\n' + myCode + '\n';
+      var mailto = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) +
+        '&body=' + encodeURIComponent(body);
+      // With the league database live there is nothing to send: his changes are
+      // already on the commissioner's screen. All that is left is to say he is done.
+      if (SYNCON) {
+        var doneSubj = (mine.manager || 'My') + ' lineup is set \u2014 ' + state.season + ' week ' + state.week;
+        var doneBody = 'My lineup is set. You should see it on your card already.\n';
+        return syncHTML() +
+          '<p class="help">Your lineup saves itself as you change it, and the commissioner sees it straight away. ' +
+          'There is no code to send and nothing to attach.</p>' +
+          (to ? '<p><a class="btn btn--main" href="mailto:' + h(encodeURIComponent(to)) + '?subject=' +
+            h(encodeURIComponent(doneSubj)) + '&body=' + h(encodeURIComponent(doneBody)) +
+            '" data-f="mailDone">Tell ' + h(to) + ' I am finished</a></p>' : '') +
+          '<h3>Your changes</h3>' + logHTML(mine);
+      }
+      return syncHTML() + (shareNote ? '<p class="done">' + h(shareNote) + '</p>' : '') +
+        (to
+          ? '<p class="help">This opens your mail app with the lineup already written in. Just hit send \u2014 nothing to copy or paste.</p>' +
+            '<p><a class="btn btn--main" href="' + h(mailto) + '" data-f="mailLineup">Email my lineup to ' + h(to) + '</a></p>' +
+            '<p class="help">If your mail app does not open, use the code below instead.</p>'
+          : '<p class="help">Send this code to your commissioner however you like \u2014 email, text, chat.</p>') +
+        '<p><textarea id="outCode" readonly aria-label="Your lineup code">' + h(myCode) + '</textarea></p>' +
+        '<button class="btn' + (to ? ' btn--ghost' : ' btn--main') + '" data-f="copyCode">Copy my lineup code</button>' +
+        '<p class="help">Your changes are kept on this page, so you can open it again and send an updated lineup any time before kickoff. ' +
+        'The last one you send is the one that counts.</p>' +
+        '<h3>Your changes</h3>' + logHTML(mine);
+    }
+    var hosted = !!String(state.pub || '').trim() || isHosted();
+    var preview = inPreview();
+    var out = (preview ? previewWarning() : '') + syncHTML() +
+      (shareNote ? '<p class="done">' + h(shareNote) + '</p>' : '') +
+      '<h3>Send each finalist his own lineup</h3>' +
+      '<p class="help">He can move players between his starters and his bench, nothing else. Each player locks when his game kicks off, ' +
+      'and every change is timestamped. He sends a code back, which you paste in below.</p>';
+    [0, 1].forEach(function (i) {
+      out += '<p><button class="btn btn--main" data-f="fileTeam" data-i="' + i + '">Save a file to email ' + h(sideLabel(i)) + '</button> ' +
+        (hosted ? '<button class="btn" data-f="copyTeam" data-i="' + i + '">or copy a link</button>' : '') +
+        (state.sides[i].received ? ' <span class="got">lineup received ' + h(whenText(state.sides[i].received)) + '</span>' : '') + '</p>';
+    });
+    out += '<h3>Send the league the read-only card</h3>' +
+      '<p class="help">Both lineups, live stats, nothing editable. Send it once the lineups are set \u2014 if a lineup changes later, send a fresh copy.</p>' +
+      '<p><button class="btn btn--main" data-f="fileView">Save a file to email the league</button> ' +
+      (hosted ? '<button class="btn" data-f="copyView">or copy a link</button>' : '') + '</p>' +
+      '<h3>Take in a lineup a finalist sent back</h3>' +
+      '<p class="help">Paste the code he emailed you. It only touches his own lineup.</p>' +
+      '<p><textarea id="inCode" placeholder="Paste the code he sent you" aria-label="Lineup code from a finalist"></textarea></p>' +
+      '<button class="btn" data-f="applyCode">Apply that lineup</button> <span id="codeMsg" class="help"></span>';
+    [0, 1].forEach(function (i) {
+      if ((state.sides[i].log || []).length) out += '<h3>Changes by ' + h(sideLabel(i)) + '</h3>' + logHTML(state.sides[i]);
+    });
+    out += '<h3>Links instead of files</h3>' +
+      '<p class="help">' + (hosted
+        ? 'Links are on, because this page has an address. The \u201cor copy a link\u201d buttons above copy a real web address you can email.'
+        : preview
+        ? 'There is no \u201ccopy a link\u201d button above because a preview has no address of its own \u2014 any link it produced would be a dead one. Download the card and open it to send lineups.'
+        : 'There is no \u201ccopy a link\u201d button above because this page is a file on your own computer. A link to it would point at your hard drive and would be useless to anyone else. ' +
+          'Put the file on a host, paste its address here, and the link buttons appear. Emailing the files works perfectly well without any of this.') + '</p>' +
+      '<p><input type="text" id="inPub" placeholder="https://example.com/index.html" value="' + h(state.pub || '') + '" style="width:100%"></p>' +
+      '';
+    return out;
+  }
+  var shareNote = '';
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return Promise.reject(new Error('no clipboard here'));
+  }
+  function safeName(x) { return String(x || 'lineup').replace(/[^A-Za-z0-9 ._-]/g, '').trim() || 'lineup'; }
+  /** Save a copy of this very page with a lineup sealed inside it, ready to attach to an email. */
+  function downloadSeeded(code, filename) {
+    var html = PRISTINE.replace('<!--SEED-->', '<script>window.FFSEED=' + JSON.stringify(code) + ';<\/script>');
+    if (inPreview()) {
+      shareNote = 'Saving is turned off in a preview. Download this card, open it from your computer, and the button works.';
+      openShare();
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 2000);
+  }
+  function openShare() {
+    $('shareTitle').textContent = MODE === 'team' ? 'Send my lineup' : 'Share';
+    $('shareBody').innerHTML = shareHTML();
+    if (!$('dlgShare').open) $('dlgShare').showModal();
+  }
+  function copyInto(btn, text, done) {
+    var fallback = function () { var t = $('outCode') || $('inCode'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy it from the box'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { var was = btn.textContent; btn.textContent = done; setTimeout(function () { btn.textContent = was; }, 1600); }, fallback);
+    } else fallback();
+  }
+  $('dlgShare').addEventListener('change', function (e) {
+    if (e.target.id === 'inPub') { state.pub = e.target.value.trim(); save(); openShare(); }
+  });
+  $('dlgShare').addEventListener('click', function (e) {
+    var t = e.target.closest('button[data-f]'); if (!t) return;
+    var f = t.getAttribute('data-f');
+    if (f === 'copyCode') copyInto(t, packLink('r', MY_SIDE, RETURN_SIDE), 'Copied');
+    else if (f === 'publish') syncPublish();
+    else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
+    else if (f === 'joinGo') {
+      var el = $('inJoin'), msg = $('joinMsg');
+      var hh = window.FFSYNC.parseJoin(el ? el.value : '');
+      if (!hh) { if (msg) msg.textContent = 'That does not look like a code or a link.'; return; }
+      if (msg) msg.textContent = 'Opening\u2026';
+      window.FFSYNC.start().then(function () { return syncJoin(hh); })
+        .then(function () { $('dlgShare').close(); })
+        .catch(function (e) { if (msg) msg.textContent = 'Could not open it: ' + (e && e.message || e); });
+    }
+    else if (f === 'copyTeam') copyInto(t, linkFor('e', Number(t.getAttribute('data-i'))), 'Copied');
+    else if (f === 'copyView') copyInto(t, linkFor('v'), 'Copied');
+    else if (f === 'fileTeam') {
+      var i = Number(t.getAttribute('data-i'));
+      downloadSeeded(packLink('e', i), safeName(sideLabel(i)) + ' - championship lineup.html');
+      t.textContent = 'Saved to your downloads';
+    } else if (f === 'fileView') {
+      downloadSeeded(packLink('v'), 'Championship scoreboard ' + state.season + ' week ' + state.week + '.html');
+      t.textContent = 'Saved to your downloads';
+    }
+    else if (f === 'applyCode') {
+      var raw = String($('inCode').value || '').trim(), msg = $('codeMsg');
+      var cut = raw.lastIndexOf('='); if (cut >= 0) raw = raw.slice(cut + 1);
+      try {
+        var p = unpackLink(raw);
+        if (p.kind !== 'r') throw new Error('that is a link you sent out, not a lineup sent back');
+        var i = p.side, fixed = tidy({ v: 3, sides: [p.sides[0], p.sides[0]] }).sides[0];
+        if (p.kind !== 'r') throw new Error('that is a link sent out, not a lineup sent back');
+        state.sides[i].starters = fixed.starters; state.sides[i].bench = fixed.bench;
+        state.sides[i].log = p.sides[0].log || [];
+        state.sides[i].received = Date.now();
+        if (!state.sides[i].manager && p.sides[0].manager) state.sides[i].manager = p.sides[0].manager;
+        save(); build(); openShare();
+        $('codeMsg').textContent = 'Applied to ' + sideLabel(i) + '.';
+      } catch (err) { msg.textContent = 'That code could not be read (' + (err.message || err) + ').'; }
+    }
+  });
+
+  // ------------------------------------------------------------ setup dialog
+  function rosterRow(s, n, label) {
+    var slot = slotOf(s, n), isDef = C.kindOf(slot.pos) === 'DEF';
+    var val = isDef ? (slot.name || (C.teamInfo(slot.team) || {}).name || slot.team) : slot.name;
+    var teams = '<option value=""></option>' + C.TEAMS.map(function (t) {
+      return '<option' + (t.abbr === slot.team ? ' selected' : '') + '>' + t.abbr + '</option>';
+    }).join('');
+    var bench = n >= STARTERS.length;
+    var pos = bench ? '<select aria-label="Position" data-s="' + s + '" data-n="' + n + '" data-f="pos">' +
+      BENCH_POS.map(function (x) { return '<option' + (x === slot.pos ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' : '';
+    return '<label class="fld fld--' + (bench ? '4' : '3') + '"><span>' + h(label) + '</span>' +
+      '<input class="name" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" ' +
+      'aria-autocomplete="list" aria-expanded="false" aria-label="Player" data-s="' + s + '" data-n="' + n + '" data-f="name" ' +
+      'value="' + h(val) + '" placeholder="Player name">' +
+      '<select aria-label="NFL team" data-s="' + s + '" data-n="' + n + '" data-f="team">' + teams + '</select>' + pos + '</label>';
+  }
+  function rosterHTML() {
+    return '<div class="setup">' + [0, 1].map(function (s) {
+      var side = state.sides[s];
+      var out = '<div><span class="scolh conf--' + (s ? 'nfc' : 'afc') + '">' + (s ? 'NFC' : 'AFC') + '</span>' +
+        '<label class="fld fld--3"><span>Manager</span><input type="text" data-s="' + s + '" data-f="manager" ' +
+        'value="' + h(side.manager) + '" placeholder="Manager name"><span></span></label>' +
+        '<div class="fgrp">Starters</div>';
+      STARTERS.forEach(function (pos, n) { out += rosterRow(s, n, pos); });
+      out += '<div class="fgrp">Bench</div>';
+      for (var b = 0; b < side.bench.length; b++) out += rosterRow(s, STARTERS.length + b, 'BN ' + (b + 1));
+      return out + '</div>';
+    }).join('') + '</div>';
+  }
+  function setupHTML() {
+    var weeks = ''; for (var w = 1; w <= 18; w++) weeks += '<option' + (w === state.week ? ' selected' : '') + '>' + w + '</option>';
+    return '<h3>Rosters</h3>' + rosterHTML() +
+      '<p class="help">Type a name and the player list fills in his team. Empty a box to clear that spot. For a defence, type the team.</p>' +
+      '<div class="inline" style="margin-top:8px"><button class="btn btn--ghost" data-f="blank">Clear everything</button></div>' +
+      '<h3>Where finalists send their lineups</h3>' +
+      '<p class="help">Your email address. It travels inside each finalist’s file, so their card can open a pre-written email back to you — nothing for them to copy or paste.</p>' +
+      '<p><input type="text" id="inEmail" placeholder="you@graco.com" autocomplete="email" style="width:100%" value="' + h(state.email || '') + '"></p>' +
+      '<h3>Which games</h3><div class="inline">' +
+      '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
+      '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
+      '<p class="help">The championship is week ' + CHAMPIONSHIP_WEEK + ': the Yahoo playoffs finish in week 16 and the two division winners meet the week after.</p>' +
+      (PLAYERS.length ? '<p class="help">Player suggestions use NFL rosters through week ' + h(PL.throughWeek) + ' of ' + h(PL.season) + ' (' + PLAYERS.length + ' quarterbacks, backs, receivers, tight ends and kickers). A player who changed teams after that needs his team picked by hand.</p>' : '') +
+      '<p class="help">Projections for games not yet played come from Sleeper\u2019s public projected stat lines, scored with this league\u2019s rules. They will not match Yahoo\u2019s projections exactly, and 4th-down stops are not projected.</p>' +
+      '<h3>Check it against last season</h3>' +
+      '<p class="help">Fills in the 2025 championship so you can compare with your spreadsheet: 76.82 to 118.56. This replaces what is on the card now.</p>' +
+      '<button class="btn" data-f="example">Load the 2025 championship</button>' +
+      '<h3>Move this card to another device</h3>' +
+      '<p class="help">Copy the setup, send it to yourself, and paste it into the box below on the other device.</p>' +
+      '<button class="btn" data-f="copySetup">Copy setup</button>' +
+      '<p style="margin:8px 0 4px"><textarea id="inSetup" aria-label="Setup from another device" placeholder="Paste a copied setup here"></textarea></p>' +
+      '<button class="btn" data-f="loadSetup">Load pasted setup</button>';
+  }
+  function openSetup() { $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); }
+  $('dlgSetup').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 'inSeason') setPeriod(Number(t.value) || state.season, state.week);
+    else if (t.id === 'inWeek') setPeriod(state.season, Number(t.value) || state.week);
+  });
+  $('dlgSetup').addEventListener('click', function (e) {
+    var t = e.target.closest('button[data-f]'); if (!t) return;
+    var f = t.getAttribute('data-f');
+    if (f === 'example') { state.season = EX.season; state.week = EX.week; state.seasonChosen = true; state.sides = tidy({ v: EX.v, sides: clone(EX.sides) }).sides; }
+    else if (f === 'blank') { state.sides = [blankSide(0), blankSide(1)]; }
+    else if (f === 'copySetup') {
+      var link = baseUrl() + '#s=' + encode(state);
+      var done = function () { t.textContent = 'Copied'; setTimeout(function () { t.textContent = 'Copy setup'; }, 1500); };
+      var fallback = function () { $('inSetup').value = link; $('inSetup').select(); t.textContent = 'Copy the text in the box below'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, fallback); else fallback();
+      return;
+    } else if (f === 'loadSetup') {
+      try { state = tidy(decode($('inSetup').value)); state.seasonChosen = true; }
+      catch (err) { t.textContent = 'That text is not a setup. Paste the whole thing and try again'; return; }
+    } else return;
+    save();
+    // Loading an example or clearing leaves you in the dialog, ready to type names.
+    if (f === 'example' || f === 'blank') { $('setupBody').innerHTML = setupHTML(); update(); return; }
+    $('dlgSetup').close();
+  });
+  $('dlgSetup').addEventListener('change', function (e) {
+    if (e.target.id === 'inEmail') { state.email = String(e.target.value || '').trim(); save(); }
+  });
+  $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); });
+
+  // ------------------------------------------------------------ scoring dialog (labels as Yahoo prints them)
+  var RULE_GROUPS = [
+    ['Offense', [['passYdsPerPt', 'Passing Yards', 'yards per point'], ['passTD', 'Passing Touchdowns'], ['passInt', 'Interceptions'],
+      ['rushYdsPerPt', 'Rushing Yards', 'yards per point'], ['rushTD', 'Rushing Touchdowns'], ['recYdsPerPt', 'Receiving Yards', 'yards per point'], ['recTD', 'Receiving Touchdowns'],
+      ['retTD', 'Return Touchdowns'], ['twoPt', '2-Point Conversions'], ['fumLost', 'Fumbles Lost'], ['fumRecTD', 'Offensive Fumble Return TD']]],
+    ['Kickers', [['fg0_19', 'Field Goals 0-19 Yards'], ['fg20_29', 'Field Goals 20-29 Yards'], ['fg30_39', 'Field Goals 30-39 Yards'], ['fg40_49', 'Field Goals 40-49 Yards'], ['fg50', 'Field Goals 50+ Yards'], ['pat', 'Point After Attempt Made']]],
+    ['Defense/Special Teams', [['sack', 'Sack'], ['defInt', 'Interception'], ['fumRec', 'Fumble Recovery'], ['defTD', 'Touchdown'], ['safety', 'Safety'], ['block', 'Block Kick'], ['defRetTD', 'Kickoff and Punt Return Touchdowns'],
+      ['tier0', 'Points Allowed 0 points'], ['tier1', 'Points Allowed 1-6 points'], ['tier2', 'Points Allowed 7-13 points'], ['tier3', 'Points Allowed 14-20 points'], ['tier4', 'Points Allowed 21-27 points'], ['tier5', 'Points Allowed 28-34 points'], ['tier6', 'Points Allowed 35+ points'],
+      ['fourthStop', '4th Down Stops'], ['patRet', 'Extra Point Returned']]]
+  ];
+  function rulesHTML() {
+    var out = '<p class="help">These match the league’s Yahoo scoring settings. Change a value only if the league changes its rules.</p>';
+    RULE_GROUPS.forEach(function (g) {
+      out += '<table class="rules"><thead><tr><th>' + h(g[0]) + '</th><th>League Value</th></tr></thead><tbody>' + g[1].map(function (r) {
+        var tier = /^tier(\d)$/.exec(r[0]);
+        var val = tier ? state.rules.paTiers[Number(tier[1])] : state.rules[r[0]];
+        return '<tr><td>' + h(r[1]) + (r[2] ? ' <span class="unit">(' + h(r[2]) + ')</span>' : '') + '</td><td><input type="number" step="any" aria-label="' + h(r[1]) + '" data-rule="' + r[0] + '" value="' + h(val) + '"></td></tr>';
+      }).join('') + '</tbody></table>';
+    });
+    return out;
+  }
+  function openRules() { $('rulesBody').innerHTML = rulesHTML(); if (!$('dlgRules').open) $('dlgRules').showModal(); }
+  $('dlgRules').addEventListener('change', function (e) {
+    var t = e.target, v = Number(t.value), r = t.getAttribute('data-rule');
+    if (!r || !isFinite(v) || t.value.trim() === '') return;
+    var tier = /^tier(\d)$/.exec(r);
+    if (tier) state.rules.paTiers[Number(tier[1])] = v; else state.rules[r] = v;
+    save();
+  });
+  $('dlgRules').addEventListener('click', function (e) {
+    if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(C.DEFAULT_RULES); save(); openRules(); }
+  });
+  $('dlgRules').addEventListener('close', function () { update(); });
+
+
+  // ------------------------------------------------------------ live sync
+  // Only the teams actually on the card are relayed, which keeps the document
+  // small and means a league member learns nothing about games nobody is in.
+  function relayPayload() {
+    var want = {};
+    neededGames().forEach(function (g) { want[g.id] = true; });
+    var games = {};
+    Object.keys(feed.games).forEach(function (id) { if (want[id]) games[id] = feed.games[id]; });
+    return { sb: feed.sb, games: games };
+  }
+  function relayPublish() {
+    var p = relayPayload();
+    window.FFSYNC.pushFeed({ games: p.games, stats: { sb: p.sb } }).catch(function () { /* not fatal */ });
+  }
+  function relayAdopt() {
+    if (!RELAY) return;
+    if (RELAY.stats && RELAY.stats.sb) feed.sb = RELAY.stats.sb;
+    if (RELAY.games) feed.games = RELAY.games;
+    feed.updatedAt = new Date(RELAY.asOf);
+  }
+  function relayAge() {
+    if (!RELAY || !RELAY.asOf) return '';
+    var mins = Math.round((Date.now() - RELAY.asOf) / 60000);
+    return mins < 2 ? 'just now' : mins + ' minutes ago';
+  }
+
+  function applySide(i, d) {
+    if (!d) return;
+    var side = state.sides[i];
+    side.manager = d.manager || side.manager;
+    if (Array.isArray(d.starters) && d.starters.length) side.starters = d.starters;
+    if (Array.isArray(d.bench)) side.bench = d.bench;
+    if (Array.isArray(d.log)) side.log = d.log;
+  }
+
+  function syncWatch(mid) {
+    return window.FFSYNC.watch(mid, function (bag) {
+      if (bag.meta) {
+        state.season = bag.meta.season || state.season;
+        state.week = bag.meta.week || state.week;
+        state.email = bag.meta.commishEmail || state.email;
+        if (bag.meta.rules) state.rules = bag.meta.rules;
+      }
+      // Never let the database overwrite the lineup this person is editing.
+      [0, 1].forEach(function (i) {
+        if (MODE === 'commish') return applySide(i, bag.sides[i]);
+        if (MODE === 'team' && i === MY_SIDE) return;
+        applySide(i, bag.sides[i]);
+      });
+      RELAY = bag.feed || null;
+      if (RELAY && MODE !== 'commish' && (!feed.sb || (feed.errors || []).length)) relayAdopt();
+      tidy2(); update();
+    });
+  }
+  function tidy2() { compactBench(state.sides[0]); compactBench(state.sides[1]); }
+
+  // Join by link (#m=...) or by a typed code. Both spend the same key.
+  function syncJoin(h) {
+    var S = window.FFSYNC;
+    return S.open(h.mid, h.who, h.key).then(function (r) {
+      // Strip the secret out of the address bar so a screenshot cannot leak it.
+      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + h.mid); } catch (e) {}
+      MODE = r.role;
+      MY_SIDE = r.side >= 0 ? r.side : 0;
+      SYNCON = true;
+      if (S.state.err) SYNCMSG = S.state.err;
+      syncWatch(h.mid);
+      applyMode(); update();
+      return true;
+    });
+  }
+
+  function syncBoot() {
+    var S = window.FFSYNC;
+    if (!S || !S.configured()) return Promise.resolve(false);
+    return S.start().then(function (ok) {
+      if (!ok) { SYNCMSG = 'The league database could not be reached, so this card is working on its own.'; return false; }
+      var h = S.parseHash(location.hash);
+      if (!h) return false;
+      return syncJoin(h).catch(function (e) {
+        SYNCMSG = 'That link did not open a matchup: ' + (e && e.message || e);
+        return false;
+      });
+    });
+  }
+
+  function syncPublish() {
+    var S = window.FFSYNC;
+    SYNCMSG = 'Publishing\u2026'; openShare();
+    return S.start().then(function (ok) {
+      if (!ok) throw new Error(S.state.err || 'could not sign in');
+      return S.create(state);
+    }).then(function (made) {
+      SYNCON = true;
+      SYNCLINKS = {
+        links: S.links(location.href, made.mid, made.keys),
+        codes: S.joinCodes(made.mid, made.keys)
+      };
+      SYNCMSG = '';
+      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + made.mid); } catch (e) {}
+      syncWatch(made.mid);
+      openShare();
+    }).catch(function (e) {
+      SYNCMSG = 'Could not publish: ' + (e && e.message || e);
+      openShare();
+    });
+  }
+
+  // ------------------------------------------------------------ start
+  bindEditing(document.body);
+  // Escape dismisses the suggestion list. It never closes Setup, where a whole roster
+  // is being typed in; that one closes on Done or on a tap outside.
+  $('dlgSetup').addEventListener('cancel', function (e) { e.preventDefault(); closeAc(); });
+  ['dlgShare', 'dlgRules'].forEach(function (id) {
+    var d = $(id);
+    if (d) d.addEventListener('cancel', function (e) {
+      if (ac.el && !ac.el.hidden) { e.preventDefault(); closeAc(); }
+    });
+  });
+  applyMode();
+  build();
+  syncBoot()
+    .then(function () { return learnSeason(); })
+    .then(function () { save(); update(); return refresh(false); });
+})();
+
+</script>
+</body>
+</html>
