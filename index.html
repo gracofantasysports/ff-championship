@@ -252,6 +252,30 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   font-size:13px;line-height:1.45;color:#000}
 .warnbox strong{display:block;margin-bottom:3px}
 
+/* One published link: label, the link with a copy button, then its code. */
+.lrow{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #eef1f5}
+.lrow:last-of-type{border-bottom:0}
+.lrow-h{margin:0 0 5px}
+.lrow-b{display:flex;gap:6px;align-items:center;margin:0 0 5px}
+.lrow-b input{flex:1 1 auto;min-width:0}
+.lrow-b .btn{flex:0 0 auto;white-space:nowrap}
+.lcode{flex:1 1 auto;min-width:0;padding:5px 8px;background:#f6f8fa;border:1px solid #eef1f5;
+ font-size:13px;letter-spacing:.03em;overflow-x:auto;white-space:nowrap}
+
+/* Scoring screen. One value column across every section, so the boxes line up
+   whatever the longest label in a section happens to be. */
+.rintro{margin:0;padding:14px 16px 2px;font-size:13px;color:var(--k50)}
+.rsec h3{margin:0;padding:9px 16px 7px;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+ color:var(--k50);background:#f6f8fa;border-top:1px solid #e6eaef;border-bottom:1px solid #e6eaef}
+.rnote{margin:0;padding:8px 16px 0;font-size:12px;color:var(--k50)}
+.rrows{padding:2px 0 6px}
+.rrow{display:grid;grid-template-columns:1fr 74px 52px;align-items:center;gap:10px;padding:5px 16px}
+.rrow + .rrow{border-top:1px solid #f2f5f8}
+.rlab{font-size:14px}
+.rval{width:74px;padding:5px 8px;text-align:right;font:inherit;font-size:15px;border:1px solid var(--k30);background:#fff}
+.rval[readonly]{background:#f7f9fb;color:#333;border-color:#e6eaef}
+.runit{font-size:11px;color:var(--k50)}
+
 </style>
 </head>
 <body>
@@ -2245,14 +2269,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
         '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
-        '<button class="btn" id="btnShare" data-act="share">Share links</button></span>';
+        (syncReady() ? '<button class="btn" id="btnShare" data-act="share">Share links</button>' : '') + '</span>';
     }
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
         '<span class="sub">You can move your own players until each game kicks off</span>' +
         '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
-        (SYNCON ? '' : '<button class="btn" id="btnShare" data-act="share">Lock in my lineup</button>') + '</span>';
+        '</span>';
     }
     return '<span class="who2">League view</span><span class="sub">Read-only — shared by the commissioner</span>' +
       '<span class="sp">' +
@@ -2295,6 +2319,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   var builtMode = '';
+  // Finalists and the league open with the bench folded away: it is reference,
+  // not the thing they came for. The commissioner works in it, so his stays open.
+  function benchDefault() {
+    var w = $('benchwrap');
+    if (!w) return;
+    if (MODE === 'commish') w.setAttribute('open', '');
+    else w.removeAttribute('open');
+  }
   function build() { builtMode = ''; render(); }
 
   function render() {
@@ -2469,22 +2501,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     // arrives through its own link, and joining by code is done from Share, so
     // this doorway is clutter whether or not a matchup is open yet.
     var hosted = !!(window.FFSYNC && window.FFSYNC.configured());
-    var blankCard = MODE === 'commish' && !hosted && !state.sides.some(function (side) {
-      return side.starters.concat(side.bench).some(function (x) { return x.name || x.team; });
-    });
-    if (blankCard) {
-      notice += '<div class="notice notice--help"><p><strong>Were you sent a lineup code?</strong> Paste it below and your lineup opens, ready to set.</p>' +
-        '<p><textarea id="seedCode" rows="2" aria-label="Lineup code from your commissioner" placeholder="Paste the code here"></textarea></p>' +
-        '<p><button class="btn btn--main" data-act="useCode">Open my lineup</button> <span id="seedMsg"></span></p>' +
-        '<p class="help">Setting the card up yourself? Ignore this — it goes away once you enter a player. Use <strong>Set up rosters</strong>.</p></div>';
-    }
-    if (MODE === 'team') {
-      notice += '<div class="notice notice--help"><p>Use the swap button on your own players to move them to and from the bench. ' +
-        'Each player locks on his own, as soon as his game kicks off. ' +
-        (SYNCON
-          ? 'Nothing to send \u2014 every change is saved for the commissioner as you make it.'
-          : 'When you are done, choose <strong>Lock in my lineup</strong> and send the code to your commissioner.') + '</p>' +
-        (feed.updatedAt ? '' : '<p>Kickoff times have not loaded yet, so nothing is locked. Reload the page before making changes on game day.</p>') + '</div>';
+    // Lineups arrive by link now, so a blank card has nothing to paste.
+    if (MODE === 'team' && !feed.updatedAt) {
+      // The standing how-to row is gone, but this one matters: with no kickoff
+      // times loaded, nothing is locked and a finalist could move a player whose
+      // game has already started.
+      notice += '<div class="notice"><p>Kickoff times have not loaded yet, so nothing is locked. ' +
+        'Reload the page before making changes on game day.</p></div>';
     }
     if (typed && (typed[0] || typed[1]) && MODE === 'commish') {
       notice += '<div class="notice"><p>Some stats on this card were typed in by hand. ' +
@@ -2718,6 +2741,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     else if (e.target.id === 'selYear') setPeriod(Number(e.target.value) || state.season, state.week);
   });
   function applyMode() {
+    benchDefault();
     document.title = MODE === 'team' ? 'My championship lineup' : 'Championship Score Card';
   }
   /** A finalist pasted the code his commissioner emailed him: switch this page over to his lineup. */
@@ -2755,6 +2779,26 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
   function sideLabel(i) { return state.sides[i].manager || (i ? 'the second finalist' : 'the first finalist'); }
 
+  // Every link, code and label as one plain block: what you paste into a note,
+  // or mail to yourself, so the one-time keys are not lost with the dialog.
+  function allLinksText() {
+    if (!SYNCLINKS) return '';
+    var L = SYNCLINKS.links, C = SYNCLINKS.codes, nl = '\n';
+    return 'Graco fantasy championship \u2014 ' + state.season + ' week ' + state.week + nl +
+      'Keep this. These codes are shown once and cannot be looked up again from the card.' + nl + nl +
+      'AFC \u2014 ' + sideLabel(0) + '  (send to him only)' + nl +
+      '  link: ' + L.side0 + nl + '  code: ' + C.side0 + nl + nl +
+      'NFC \u2014 ' + sideLabel(1) + '  (send to him only)' + nl +
+      '  link: ' + L.side1 + nl + '  code: ' + C.side1 + nl + nl +
+      'The league \u2014 read-only, send to everyone' + nl +
+      '  link: ' + L.league + nl + nl +
+      'You \u2014 KEEP PRIVATE, do not forward' + nl +
+      '  link: ' + L.owner + nl + '  code: ' + C.owner + nl + nl +
+      'Opening the private link on any browser makes that browser the commissioner.' + nl;
+  }
+
+  function syncReady() { return !!(window.FFSYNC && window.FFSYNC.configured()); }
+
   function syncHTML() {
     var S = window.FFSYNC;
     if (!S || !S.configured()) return '';
@@ -2762,18 +2806,33 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (SYNCMSG) out += '<p class="warnbox">' + h(SYNCMSG) + '</p>';
 
     if (SYNCLINKS) {
-      out += '<p class="help">Published. <strong>These are shown once.</strong> Send each finalist his own line \u2014 ' +
-        'the link if his mail client behaves, the code if it does not. Keep the commissioner line to yourself: ' +
-        'whoever opens it becomes the commissioner.</p>' +
+      var rows = [
+        ['side0', sideLabel(0) + ' \u2014 AFC', 'his own link, editable'],
+        ['side1', sideLabel(1) + ' \u2014 NFC', 'his own link, editable'],
+        ['league', 'The league', 'read-only, send to everyone'],
+        ['owner', 'You \u2014 keep private', 'whoever opens this becomes the commissioner']
+      ];
+      out += '<p class="help">Published. <strong>These are shown once.</strong> Take a copy before you close this \u2014 ' +
+        'the keys are stored where nothing can read them back, this card included.</p>' +
         '<p class="help">The league link can go out straight away, before anyone has set a lineup. It is live: ' +
-        'it shows whatever the lineups are at the moment someone opens it, and updates itself while they watch.</p>';
-      [['side0', sideLabel(0) + ' \u2014 AFC'], ['side1', sideLabel(1) + ' \u2014 NFC'],
-       ['league', 'The league (read-only)'], ['owner', 'You \u2014 keep private']].forEach(function (r) {
-        var k = r[0], lk = SYNCLINKS.links[k], cd = SYNCLINKS.codes[k];
-        out += '<p><strong>' + h(r[1]) + '</strong><br>' +
-          '<input type="text" readonly value="' + h(lk) + '" style="width:100%" onclick="this.select()">' +
-          (cd ? '<br><span class="help">or the code <code>' + h(cd) + '</code></span>' : '') + '</p>';
+        'it shows whatever the lineups are at the moment someone opens it, and keeps updating while they watch.</p>';
+      rows.forEach(function (r) {
+        var lk = SYNCLINKS.links[r[0]], cd = SYNCLINKS.codes[r[0]];
+        out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[1]) + '</strong> <span class="help">' + h(r[2]) + '</span></div>' +
+          '<div class="lrow-b"><input type="text" readonly value="' + h(lk) + '" onclick="this.select()">' +
+          '<button class="btn btn--ghost" data-f="copyOne" data-k="' + r[0] + '">Copy link</button></div>' +
+          (cd ? '<div class="lrow-b"><code class="lcode">' + h(cd) + '</code>' +
+                '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[0] + '">Copy code</button></div>' : '') +
+          '</div>';
       });
+      out += '<h3>Keep a copy of everything</h3>' +
+        '<p class="help">Every link, code and label in one block \u2014 paste it somewhere safe, or mail it to yourself.</p>' +
+        '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allLinksText()) + '</textarea></p>' +
+        '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>' +
+        '<p><label class="help" for="inMailTo">Or send it to an address:</label><br>' +
+        '<input type="text" id="inMailTo" placeholder="you@graco.com" style="width:100%" value="' + h(state.email || '') + '"></p>' +
+        '<p class="inline"><button class="btn" data-f="mailAll">Email these to me</button> ' +
+        '<span class="help">opens your mail app with it written in</span></p>';
       return out;
     }
 
@@ -2802,72 +2861,17 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   function shareHTML() {
-    if (MODE === 'team') {
-      var mine = state.sides[MY_SIDE], myCode = packLink('r', MY_SIDE, RETURN_SIDE);
-      var to = String(state.email || '').trim();
-      var subject = (mine.manager || 'My') + ' lineup \u2014 ' + state.season + ' week ' + state.week;
-      var body = 'My lineup is locked in. Paste the code below into the card.\n\n' + myCode + '\n';
-      var mailto = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) +
-        '&body=' + encodeURIComponent(body);
-      // With the league database live there is nothing to send: his changes are
-      // already on the commissioner's screen. All that is left is to say he is done.
-      if (SYNCON) {
-        var doneSubj = (mine.manager || 'My') + ' lineup is set \u2014 ' + state.season + ' week ' + state.week;
-        var doneBody = 'My lineup is set. You should see it on your card already.\n';
-        return syncHTML() +
-          '<p class="help">Your lineup saves itself as you change it, and the commissioner sees it straight away. ' +
-          'There is no code to send and nothing to attach.</p>' +
-          (to ? '<p><a class="btn btn--main" href="mailto:' + h(encodeURIComponent(to)) + '?subject=' +
-            h(encodeURIComponent(doneSubj)) + '&body=' + h(encodeURIComponent(doneBody)) +
-            '" data-f="mailDone">Tell ' + h(to) + ' I am finished</a></p>' : '') +
-          '<h3>Your changes</h3>' + logHTML(mine);
-      }
-      return syncHTML() + (shareNote ? '<p class="done">' + h(shareNote) + '</p>' : '') +
-        (to
-          ? '<p class="help">This opens your mail app with the lineup already written in. Just hit send \u2014 nothing to copy or paste.</p>' +
-            '<p><a class="btn btn--main" href="' + h(mailto) + '" data-f="mailLineup">Email my lineup to ' + h(to) + '</a></p>' +
-            '<p class="help">If your mail app does not open, use the code below instead.</p>'
-          : '<p class="help">Send this code to your commissioner however you like \u2014 email, text, chat.</p>') +
-        '<p><textarea id="outCode" readonly aria-label="Your lineup code">' + h(myCode) + '</textarea></p>' +
-        '<button class="btn' + (to ? ' btn--ghost' : ' btn--main') + '" data-f="copyCode">Copy my lineup code</button>' +
-        '<p class="help">Your changes are kept on this page, so you can open it again and send an updated lineup any time before kickoff. ' +
-        'The last one you send is the one that counts.</p>' +
-        '<h3>Your changes</h3>' + logHTML(mine);
+    // Everything here used to have a second life as files and pasted codes.
+    // That route is gone: lineups live in the league database and travel as links.
+    if (!syncReady()) return '<p class="help">This card is not connected to the league database, so there is nothing to share from it.</p>';
+    var out = syncHTML();
+    if (MODE === 'team' && SYNCON) {
+      out += '<p class="help">Your lineup saves itself as you change it, and the commissioner sees it straight away. ' +
+        'There is nothing to send.</p><h3>Your changes</h3>' + logHTML(state.sides[MY_SIDE]);
     }
-    var hosted = !!String(state.pub || '').trim() || isHosted();
-    var preview = inPreview();
-    var out = (preview ? previewWarning() : '') + syncHTML() +
-      (shareNote ? '<p class="done">' + h(shareNote) + '</p>' : '') +
-      '<h3>Send each finalist his own lineup</h3>' +
-      '<p class="help">He can move players between his starters and his bench, nothing else. Each player locks when his game kicks off, ' +
-      'and every change is timestamped. He sends a code back, which you paste in below.</p>';
-    [0, 1].forEach(function (i) {
-      out += '<p><button class="btn btn--main" data-f="fileTeam" data-i="' + i + '">Save a file to email ' + h(sideLabel(i)) + '</button> ' +
-        (hosted ? '<button class="btn" data-f="copyTeam" data-i="' + i + '">or copy a link</button>' : '') +
-        (state.sides[i].received ? ' <span class="got">lineup received ' + h(whenText(state.sides[i].received)) + '</span>' : '') + '</p>';
-    });
-    out += '<h3>Send the league the read-only card</h3>' +
-      '<p class="help">Both lineups, live stats, nothing editable. Send it once the lineups are set \u2014 if a lineup changes later, send a fresh copy.</p>' +
-      '<p><button class="btn btn--main" data-f="fileView">Save a file to email the league</button> ' +
-      (hosted ? '<button class="btn" data-f="copyView">or copy a link</button>' : '') + '</p>' +
-      '<h3>Take in a lineup a finalist sent back</h3>' +
-      '<p class="help">Paste the code he emailed you. It only touches his own lineup.</p>' +
-      '<p><textarea id="inCode" placeholder="Paste the code he sent you" aria-label="Lineup code from a finalist"></textarea></p>' +
-      '<button class="btn" data-f="applyCode">Apply that lineup</button> <span id="codeMsg" class="help"></span>';
-    [0, 1].forEach(function (i) {
-      if ((state.sides[i].log || []).length) out += '<h3>Changes by ' + h(sideLabel(i)) + '</h3>' + logHTML(state.sides[i]);
-    });
-    out += '<h3>Links instead of files</h3>' +
-      '<p class="help">' + (hosted
-        ? 'Links are on, because this page has an address. The \u201cor copy a link\u201d buttons above copy a real web address you can email.'
-        : preview
-        ? 'There is no \u201ccopy a link\u201d button above because a preview has no address of its own \u2014 any link it produced would be a dead one. Download the card and open it to send lineups.'
-        : 'There is no \u201ccopy a link\u201d button above because this page is a file on your own computer. A link to it would point at your hard drive and would be useless to anyone else. ' +
-          'Put the file on a host, paste its address here, and the link buttons appear. Emailing the files works perfectly well without any of this.') + '</p>' +
-      '<p><input type="text" id="inPub" placeholder="https://example.com/index.html" value="' + h(state.pub || '') + '" style="width:100%"></p>' +
-      '';
     return out;
   }
+
   var shareNote = '';
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
@@ -2911,6 +2915,17 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       syncPublish();
     }
     else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
+    else if (f === 'copyOne' && SYNCLINKS) copyInto(t, SYNCLINKS.links[t.getAttribute('data-k')], 'Copied');
+    else if (f === 'copyCodeOne' && SYNCLINKS) copyInto(t, SYNCLINKS.codes[t.getAttribute('data-k')], 'Copied');
+    else if (f === 'copyAll') copyInto(t, allLinksText(), 'Copied');
+    else if (f === 'mailAll') {
+      var to = ($('inMailTo') || {}).value || '';
+      to = String(to).trim();
+      if (!to) { t.textContent = 'Enter an address first'; setTimeout(function () { t.textContent = 'Email these to me'; }, 1800); return; }
+      location.href = 'mailto:' + encodeURIComponent(to) +
+        '?subject=' + encodeURIComponent('Championship links \u2014 ' + state.season + ' week ' + state.week) +
+        '&body=' + encodeURIComponent(allLinksText());
+    }
     else if (f === 'joinGo') {
       var el = $('inJoin'), msg = $('joinMsg');
       var hh = window.FFSYNC.parseJoin(el ? el.value : '');
@@ -3032,27 +3047,46 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); });
 
   // ------------------------------------------------------------ scoring dialog (labels as Yahoo prints them)
+  // [key, label, unit]. Points allowed is its own section: it is a tier ladder
+  // for the whole game, not a value per event, and the labels only need the range
+  // once the heading carries the rest.
   var RULE_GROUPS = [
-    ['Offense', [['passYdsPerPt', 'Passing Yards', 'yards per point'], ['passTD', 'Passing Touchdowns'], ['passInt', 'Interceptions'],
-      ['rushYdsPerPt', 'Rushing Yards', 'yards per point'], ['rushTD', 'Rushing Touchdowns'], ['recYdsPerPt', 'Receiving Yards', 'yards per point'], ['recTD', 'Receiving Touchdowns'],
-      ['retTD', 'Return Touchdowns'], ['twoPt', '2-Point Conversions'], ['fumLost', 'Fumbles Lost'], ['fumRecTD', 'Offensive Fumble Return TD']]],
-    ['Kickers', [['fg0_19', 'Field Goals 0-19 Yards'], ['fg20_29', 'Field Goals 20-29 Yards'], ['fg30_39', 'Field Goals 30-39 Yards'], ['fg40_49', 'Field Goals 40-49 Yards'], ['fg50', 'Field Goals 50+ Yards'], ['pat', 'Point After Attempt Made']]],
-    ['Defense/Special Teams', [['sack', 'Sack'], ['defInt', 'Interception'], ['fumRec', 'Fumble Recovery'], ['defTD', 'Touchdown'], ['safety', 'Safety'], ['block', 'Block Kick'], ['defRetTD', 'Kickoff and Punt Return Touchdowns'],
-      ['tier0', 'Points Allowed 0 points'], ['tier1', 'Points Allowed 1-6 points'], ['tier2', 'Points Allowed 7-13 points'], ['tier3', 'Points Allowed 14-20 points'], ['tier4', 'Points Allowed 21-27 points'], ['tier5', 'Points Allowed 28-34 points'], ['tier6', 'Points Allowed 35+ points'],
-      ['fourthStop', '4th Down Stops'], ['patRet', 'Extra Point Returned']]]
+    ['Offense', '', [
+      ['passYdsPerPt', 'Passing yards', 'yds / pt'], ['passTD', 'Passing touchdowns', 'pts'], ['passInt', 'Interceptions', 'pts'],
+      ['rushYdsPerPt', 'Rushing yards', 'yds / pt'], ['rushTD', 'Rushing touchdowns', 'pts'],
+      ['recYdsPerPt', 'Receiving yards', 'yds / pt'], ['recTD', 'Receiving touchdowns', 'pts'],
+      ['retTD', 'Return touchdowns', 'pts'], ['twoPt', '2-point conversions', 'pts'],
+      ['fumLost', 'Fumbles lost', 'pts'], ['fumRecTD', 'Offensive fumble return TD', 'pts']]],
+    ['Kickers', '', [
+      ['fg0_19', 'Field goal, 0-19 yards', 'pts'], ['fg20_29', 'Field goal, 20-29 yards', 'pts'],
+      ['fg30_39', 'Field goal, 30-39 yards', 'pts'], ['fg40_49', 'Field goal, 40-49 yards', 'pts'],
+      ['fg50', 'Field goal, 50+ yards', 'pts'], ['pat', 'Point after attempt', 'pts']]],
+    ['Defense / special teams', '', [
+      ['sack', 'Sack', 'pts'], ['defInt', 'Interception', 'pts'], ['fumRec', 'Fumble recovery', 'pts'],
+      ['defTD', 'Touchdown', 'pts'], ['safety', 'Safety', 'pts'], ['block', 'Blocked kick', 'pts'],
+      ['defRetTD', 'Kickoff and punt return TD', 'pts'], ['fourthStop', '4th down stop', 'pts'],
+      ['patRet', 'Extra point returned', 'pts']]],
+    ['Points allowed', 'What the defense gives up over the whole game.', [
+      ['tier0', '0 points', 'pts'], ['tier1', '1-6', 'pts'], ['tier2', '7-13', 'pts'], ['tier3', '14-20', 'pts'],
+      ['tier4', '21-27', 'pts'], ['tier5', '28-34', 'pts'], ['tier6', '35 or more', 'pts']]]
   ];
   function rulesHTML() {
     // Everyone may read the scoring. Only the commissioner may change it.
     var ro = MODE !== 'commish';
-    var out = '<p class="help">' + (ro
-      ? 'The league’s Yahoo scoring settings, for reference. Only the commissioner can change these.'
-      : 'These match the league’s Yahoo scoring settings. Change a value only if the league changes its rules.') + '</p>';
+    var out = '<p class="rintro">' + (ro
+      ? 'The league\u2019s Yahoo scoring settings, for reference. Only the commissioner can change these.'
+      : 'These match the league\u2019s Yahoo scoring settings. Change a value only if the league changes its rules.') + '</p>';
     RULE_GROUPS.forEach(function (g) {
-      out += '<table class="rules"><thead><tr><th>' + h(g[0]) + '</th><th>League Value</th></tr></thead><tbody>' + g[1].map(function (r) {
-        var tier = /^tier(\d)$/.exec(r[0]);
-        var val = tier ? state.rules.paTiers[Number(tier[1])] : state.rules[r[0]];
-        return '<tr><td>' + h(r[1]) + (r[2] ? ' <span class="unit">(' + h(r[2]) + ')</span>' : '') + '</td><td><input type="number" step="any" aria-label="' + h(r[1]) + '" data-rule="' + r[0] + '" value="' + h(val) + '"' + (ro ? ' readonly tabindex="-1"' : '') + '></td></tr>';
-      }).join('') + '</tbody></table>';
+      out += '<section class="rsec"><h3>' + h(g[0]) + '</h3>' +
+        (g[1] ? '<p class="rnote">' + h(g[1]) + '</p>' : '') + '<div class="rrows">' +
+        g[2].map(function (r) {
+          var tier = /^tier(\d)$/.exec(r[0]);
+          var val = tier ? state.rules.paTiers[Number(tier[1])] : state.rules[r[0]];
+          return '<div class="rrow"><span class="rlab">' + h(r[1]) + '</span>' +
+            '<input class="rval num" type="number" step="any" aria-label="' + h(r[1]) + '" data-rule="' + r[0] + '"' +
+            ' value="' + h(val) + '"' + (ro ? ' readonly tabindex="-1"' : '') + '>' +
+            '<span class="runit">' + h(r[2] || '') + '</span></div>';
+        }).join('') + '</div></section>';
     });
     return out;
   }
