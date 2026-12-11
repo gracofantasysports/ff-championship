@@ -3118,7 +3118,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     else if (f === 'copyAll') copyInto(t, allLinksText(), 'Copied');
     else if (f === 'mlist') { MLIST = null; MDEL = ''; loadMatchups(); t.textContent = 'Looking\u2026'; }
     else if (f === 'mopen') {
-      location.hash = '#m=' + t.getAttribute('data-m');
+      // Ask for the commissioner role explicitly. If this browser still owns the
+      // matchup it has it anyway; if the role has moved to another device but this
+      // one kept the key, this takes it back; if neither, it opens read-only.
+      location.hash = '#m=' + t.getAttribute('data-m') + '&w=owner';
       location.reload();
     }
     else if (f === 'mdel') { MDEL = t.getAttribute('data-m'); openShare(); }
