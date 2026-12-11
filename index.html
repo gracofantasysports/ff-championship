@@ -276,6 +276,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .rval[readonly]{background:#f7f9fb;color:#333;border-color:#e6eaef}
 .runit{font-size:11px;color:var(--k50)}
 
+/* The one destructive button on the card. */
+.btn--warn{background:#B07C00;color:#fff}
+.btn--warn:hover{background:#8c6300}
+
+/* On a phone the tab is the only score header, so it has to carry both numbers. */
+.tabproj{display:block;font-size:11px;font-weight:700;color:var(--k50);letter-spacing:.02em;line-height:1.2}
+
 </style>
 </head>
 <body>
@@ -1164,6 +1171,16 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   // ---- loading the SDK -----------------------------------------------------
 
+  // Firestore has no "delete a document and everything under it" from a browser,
+  // so every path a matchup owns is named here. Miss one and a deleted matchup
+  // leaves a readable lineup behind.
+  var OWNED = function (mid) {
+    return ['matchups/' + mid + '/sides/0', 'matchups/' + mid + '/sides/1',
+      'matchups/' + mid + '/feed/live',
+      'matchups/' + mid + '/claims/0', 'matchups/' + mid + '/claims/1', 'matchups/' + mid + '/claims/owner',
+      'matchups/' + mid + '/private/keys'];
+  };
+
   function load() {
     // A test harness can stand in for Firestore by setting window.FFTESTDB.
     // Nothing in the shipped page ever sets it.
@@ -1198,14 +1215,27 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   // A device that has opened a finalist link keeps the key, so coming back to the
   // same matchup re-claims silently. Keys are re-spendable by design: whichever
   // device the finalist last opened is the one that can write.
-  function rememberClaim(mid, who, key) {
-    try { localStorage.setItem('ffchamp.claim.' + mid, JSON.stringify({ who: who, key: key })); } catch (e) {}
-  }
-  function recallClaim(mid) {
+  // One slot per side, not per matchup: a browser that has opened both finalist
+  // links for the same matchup must remember both, or returning to the first
+  // one without its key would come back read-only.
+  function claimStore(mid) {
     try {
       var r = JSON.parse(localStorage.getItem('ffchamp.claim.' + mid) || 'null');
-      return r && r.key ? r : null;
-    } catch (e) { return null; }
+      if (!r) return {};
+      if (r.key && r.who !== undefined) { var o = {}; o[r.who] = r.key; return o; }   // the older single-slot shape
+      return r;
+    } catch (e) { return {}; }
+  }
+  function rememberClaim(mid, who, key) {
+    try {
+      var all = claimStore(mid);
+      all[who] = key;
+      localStorage.setItem('ffchamp.claim.' + mid, JSON.stringify(all));
+    } catch (e) {}
+  }
+  function recallClaim(mid, who) {
+    var k = claimStore(mid)[who];
+    return k ? { who: who, key: k } : null;
   }
 
   // ---- public API ----------------------------------------------------------
@@ -1303,8 +1333,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
           // kept in the address bar after claiming while the key is stripped: it
           // keeps the two links distinguishable.
           var want = (who === '0' || who === '1' || who === 'owner') ? who : '';
-          var kept = (!owner && want) ? recallClaim(mid) : null;
-          if (!kept || kept.who !== want) {
+          var kept = (!owner && want) ? recallClaim(mid, want) : null;
+          if (!kept) {
             S.role = owner ? 'commish' : 'view';
             S.side = -1;
             return { role: S.role, side: S.side, meta: meta };
@@ -1374,6 +1404,50 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       var fb = S.fb;
       return fb.fs.setDoc(fDoc(fb, S.mid), {
         asOf: Date.now(), by: S.uid, games: payload.games || {}, stats: payload.stats || {}
+      });
+    },
+
+    /* Every matchup this browser's identity owns, newest first. The query has to
+       name ownerUid or the rules refuse it. */
+    listMine: function () {
+      var fb = S.fb;
+      var q = fb.fs.query(fb.fs.collection(fb.db, 'matchups'), fb.fs.where('ownerUid', '==', S.uid));
+      return fb.fs.getDocs(q).then(function (snap) {
+        var rows = [];
+        snap.forEach(function (doc) {
+          var m = doc.data() || {};
+          rows.push({ mid: doc.id, season: m.season, week: m.week, status: m.status || 'open',
+            updatedAt: m.updatedAt || 0, email: m.commishEmail || '' });
+        });
+        rows.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+        return rows;
+      });
+    },
+
+    /* The managers' names, for telling one matchup from another in a list. */
+    peek: function (mid) {
+      var fb = S.fb;
+      return Promise.all([0, 1].map(function (i) {
+        return fb.fs.getDoc(sDoc(fb, mid, i)).then(function (s) { return (s.exists() && s.data().manager) || ''; }, function () { return ''; });
+      }));
+    },
+
+    /* Delete a matchup and everything under it. Children first: losing the parent
+       first would leave the rules unable to prove ownership of the rest. */
+    remove: function (mid) {
+      var fb = S.fb, stuck = [];
+      // A refusal here must not pass for success: a lineup left behind is still
+      // readable by anyone holding the old link.
+      return Promise.all(OWNED(mid).map(function (path) {
+        return fb.fs.deleteDoc(fb.fs.doc(fb.db, path)).catch(function (e) {
+          if (!/not-found|No document/i.test(String(e && e.message))) stuck.push(path.split('/').slice(2).join('/'));
+        });
+      })).then(function () {
+        if (stuck.length) throw new Error('could not remove ' + stuck.join(', ') + ' \u2014 nothing was deleted');
+        return fb.fs.deleteDoc(mDoc(fb, mid));
+      }).then(function () {
+        try { localStorage.removeItem('ffchamp.claim.' + mid); } catch (e) {}
+        if (S.mid === mid) { S.mid = ''; S.on = false; }
       });
     },
 
@@ -1652,6 +1726,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   var SYNCMSG = '';          // what to tell the user about sync, if anything
   var SYNCLINKS = null;      // {links, codes} shown once after publishing
   var RELAY = null;          // scores relayed by the commissioner's browser
+  var MLIST = null;          // published matchups, once looked up
+  var MLISTERR = '';
+  var MDEL = '';             // the matchup a delete has been armed for
   var ADOPTED = [false, false];  // has the database copy of each side been taken on yet
   var pushTimer = null;
   var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
@@ -1759,9 +1836,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
           .then(function (rows) {
             var idx = C.parseProjections(rows);
             if (!idx.count) throw new Error('the list came back empty');
-            feed.proj = { key: key, index: idx, at: Date.now() }; feed.projError = '';
+            feed.proj = { key: key, index: idx, at: Date.now() }; feed.projError = ''; projOk();
           })
-          .catch(function (e) { feed.projError = (e && e.message) ? e.message : String(e); });
+          .catch(function (e) {
+            feed.projError = (e && e.message) ? e.message : String(e);
+            projRetry();
+          });
       })
       .then(function () { feed.updatedAt = new Date(); })
       .catch(function (e) { errors.push(e && e.message ? e.message : String(e)); })
@@ -1775,6 +1855,18 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       });
   }
   function anyState(st) { return neededGames().some(function (g) { return g.state === st; }); }
+  // Sleeper drops a request now and then. Waiting for the next full cycle means
+  // up to five minutes with no projections, so try again soon, a few times,
+  // backing off. Any successful pass clears this.
+  var projTimer = null, projTries = 0;
+  function projRetry() {
+    clearTimeout(projTimer);
+    if (projTries >= 4 || document.hidden) return;
+    var wait = [8000, 20000, 45000, 90000][projTries++];
+    projTimer = setTimeout(function () { refresh(true); }, wait);
+  }
+  function projOk() { clearTimeout(projTimer); projTries = 0; }
+
   function schedule() {
     clearTimeout(timer);
     if (document.hidden) return;
@@ -1874,8 +1966,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       s: s, n: n, slot: slot, kind: kind, ev: ev, game: g, filled: filled, pj: pj, pre: pre,
       label: kind === 'DEF' ? ((C.teamInfo(slot.team) || {}).name || slot.name || '') : slot.name,
       showPts: showPts,
-      // the pill: the projection before kickoff, the live score during, the final score after
-      points: (showPts && pre && pj) ? blended : ev.total,
+      // The pill: before kickoff, the projection. While the game runs, points
+      // already scored plus the share of the game still to play times the
+      // projection, so it converges on the real number as the clock runs down.
+      // Once the game is over, the actual score and nothing else.
+      points: (showPts && pj && g.state !== 'post' && blended !== null && blended !== undefined) ? blended : ev.total,
       isProj: !!(showPts && pre && pj),
       scored: pre ? 0 : ev.total,                       // what is already on the board
       projected: (blended === null || blended === undefined) ? ev.total : blended,
@@ -2020,7 +2115,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return '<button class="tab' + (s ? ' tab--nfc' : ' tab--afc') + '" data-go="' + s + '">' +
         '<img class="tabc conf--' + (s ? 'nfc' : 'afc') + '" src="' + MARK[s] + '" alt="' + (s ? 'NFC' : 'AFC') + '">' +
         '<span class="tabn">' + h(nm) + '</span>' +
-        '<span class="num">' + fmt(started ? scored[s] : totals[s]) + '</span></button>';
+        '<span class="num">' + fmt(started ? scored[s] : totals[s]) + '</span>' +
+        (started ? '<span class="tabproj num">proj ' + fmt(totals[s]) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
@@ -2520,6 +2616,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<p>It will try again shortly on its own. If this keeps happening, reload the page \u2014 and if it still fails, ' +
         'the network you are on may be blocking espn.com. You can still type any stat in by hand.</p></div>';
     }
+    if (feed.proj && feed.proj.relayed && neededGames().some(function (g) { return g.state === 'pre'; })) {
+      notice += '<div class="notice"><p>Projections here come from the commissioner\u2019s card \u2014 this browser could not reach the projection feed. Scores are unaffected.</p></div>';
+    }
     if (feed.projError && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
       notice += '<div class="notice"><p><strong>Projections could not be loaded</strong> (' + h(feed.projError) + '). Scores are not affected; players whose games have not started show 0.00.</p></div>';
     }
@@ -2799,6 +2898,55 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   function syncReady() { return !!(window.FFSYNC && window.FFSYNC.configured()); }
 
+  // Everything this commissioner has published. The rules only allow the query
+  // when it is narrowed to his own uid, so this can never show anyone else's.
+  function loadMatchups() {
+    if (!syncReady()) return;
+    MLISTERR = '';
+    window.FFSYNC.start()
+      .then(function () { return window.FFSYNC.listMine(); })
+      .then(function (rows) {
+        return Promise.all(rows.map(function (r) {
+          return window.FFSYNC.peek(r.mid).then(function (names) { r.names = names; return r; });
+        }));
+      })
+      .then(function (rows) { MLIST = rows; openShare(); })
+      .catch(function (e) {
+        MLISTERR = (e && e.message) ? e.message : String(e);
+        MLIST = []; openShare();
+      });
+  }
+
+  function matchupsHTML() {
+    if (!syncReady() || MODE !== 'commish') return '';
+    var out = '<h3>Matchups you have published</h3>';
+    if (MLISTERR) out += '<p class="warnbox">' + h(MLISTERR) + '</p>';
+    if (MLIST === null) {
+      return out + '<p><button class="btn btn--ghost" data-f="mlist">Show them</button></p>';
+    }
+    if (!MLIST.length) {
+      return out + '<p class="help">Nothing published from this browser\u2019s identity yet. ' +
+        'If you published from another machine, open your private commissioner link there first.</p>' +
+        '<p><button class="btn btn--ghost" data-f="mlist">Look again</button></p>';
+    }
+    out += '<p class="help">Deleting one removes its lineups, its relayed scores and its keys, and every link to it ' +
+      'stops working at once. There is no undo.</p>';
+    MLIST.forEach(function (m) {
+      var here = window.FFSYNC.state.mid === m.mid;
+      var who = (m.names || []).filter(Boolean).join(' v ') || 'no names set';
+      out += '<div class="lrow"><div class="lrow-h"><strong>' + h(m.season + ' week ' + m.week) + '</strong> ' +
+        '<span class="help">' + h(who) + (here ? ' \u00b7 open now' : '') + '</span></div>' +
+        '<div class="lrow-b"><code class="lcode">' + h(m.mid) + '</code>' +
+        (here ? '' : '<button class="btn btn--ghost" data-f="mopen" data-m="' + h(m.mid) + '">Open</button>') +
+        (MDEL === m.mid
+          ? '<button class="btn btn--warn" data-f="mdelyes" data-m="' + h(m.mid) + '">Delete for good</button>' +
+            '<button class="btn btn--ghost" data-f="mdelno">Keep it</button>'
+          : '<button class="btn btn--ghost" data-f="mdel" data-m="' + h(m.mid) + '">Delete</button>') +
+        '</div></div>';
+    });
+    return out;
+  }
+
   function syncHTML() {
     var S = window.FFSYNC;
     if (!S || !S.configured()) return '';
@@ -2833,10 +2981,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<input type="text" id="inMailTo" placeholder="you@graco.com" style="width:100%" value="' + h(state.email || '') + '"></p>' +
         '<p class="inline"><button class="btn" data-f="mailAll">Email these to me</button> ' +
         '<span class="help">opens your mail app with it written in</span></p>';
-      return out;
+      return out + matchupsHTML();
     }
 
     if (SYNCON) {
+      out += matchupsHTML();
       out += '<p class="help">This card is live. Lineup changes save themselves and everyone with a link sees them.' +
         (MODE === 'commish' ? ' Your scores are being relayed to the league for anyone whose browser cannot reach ESPN.' : '') + '</p>';
       if (MODE === 'commish') {
@@ -2846,6 +2995,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return out;
     }
 
+    out += matchupsHTML();
     out += '<p class="help">Publishing puts this matchup in the league database. Each finalist then gets his own link ' +
       '(and a short code as a backup), edits his lineup, and it saves itself \u2014 no files, no codes to paste back.</p>' +
       '<p><label class="help" for="inSetupKey">Setup passphrase \u2014 yours, so that nobody who finds this page can create matchups on it. ' +
@@ -2918,6 +3068,25 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     else if (f === 'copyOne' && SYNCLINKS) copyInto(t, SYNCLINKS.links[t.getAttribute('data-k')], 'Copied');
     else if (f === 'copyCodeOne' && SYNCLINKS) copyInto(t, SYNCLINKS.codes[t.getAttribute('data-k')], 'Copied');
     else if (f === 'copyAll') copyInto(t, allLinksText(), 'Copied');
+    else if (f === 'mlist') { MLIST = null; MDEL = ''; loadMatchups(); t.textContent = 'Looking\u2026'; }
+    else if (f === 'mopen') {
+      location.hash = '#m=' + t.getAttribute('data-m');
+      location.reload();
+    }
+    else if (f === 'mdel') { MDEL = t.getAttribute('data-m'); openShare(); }
+    else if (f === 'mdelno') { MDEL = ''; openShare(); }
+    else if (f === 'mdelyes') {
+      var mid = t.getAttribute('data-m'), wasHere = window.FFSYNC.state.mid === mid;
+      t.disabled = true; t.textContent = 'Deleting\u2026';
+      window.FFSYNC.remove(mid).then(function () {
+        MDEL = '';
+        if (wasHere) { location.hash = ''; location.reload(); return; }
+        MLIST = null; loadMatchups();
+      }).catch(function (e) {
+        MLISTERR = 'That matchup could not be deleted: ' + (e && e.message || e);
+        MDEL = ''; openShare();
+      });
+    }
     else if (f === 'mailAll') {
       var to = ($('inMailTo') || {}).value || '';
       to = String(to).trim();
@@ -3119,17 +3288,54 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     neededGames().forEach(function (g) { want[g.id] = true; });
     var games = {};
     Object.keys(feed.games).forEach(function (id) { if (want[id]) games[id] = feed.games[id]; });
-    return { sb: feed.sb, games: games };
+    return { sb: feed.sb, games: games, proj: slimProj() };
   }
+
+  // Only the projections for players actually on the card. Keeps the document
+  // small and means a league member learns nothing about anyone else.
+  function flat(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function slimProj() {
+    if (!feed.proj || !feed.proj.index) return null;
+    var idx = feed.proj.index, names = {}, teams = {};
+    [0, 1].forEach(function (i) {
+      state.sides[i].starters.concat(state.sides[i].bench).forEach(function (pl) {
+        if (pl.name) names[flat(pl.name)] = true;
+        if (pl.team) teams[String(pl.team).toUpperCase()] = true;
+      });
+    });
+    var out = { key: feed.proj.key, byKey: {}, byName: {}, def: {}, count: 0, source: idx.source || '' };
+    Object.keys(idx.byKey).forEach(function (k) {
+      var row = idx.byKey[k];
+      if (names[flat(row.name)]) { out.byKey[k] = row; out.count++; }
+    });
+    Object.keys(idx.byName).forEach(function (n) { if (names[flat(n)]) out.byName[n] = idx.byName[n]; });
+    Object.keys(idx.def).forEach(function (t) { if (teams[t]) { out.def[t] = idx.def[t]; out.count++; } });
+    return out;
+  }
+  // exposed so a test can see exactly what would be published
+  window.__ffRelayPayload = function () { return relayPayload(); };
   function relayPublish() {
     var p = relayPayload();
-    window.FFSYNC.pushFeed({ games: p.games, stats: { sb: p.sb } }).catch(function () { /* not fatal */ });
+    window.FFSYNC.pushFeed({ games: p.games, stats: { sb: p.sb, proj: p.proj } }).catch(function () { /* not fatal */ });
   }
   function relayAdopt() {
     if (!RELAY) return;
     if (RELAY.stats && RELAY.stats.sb) feed.sb = RELAY.stats.sb;
     if (RELAY.games) feed.games = RELAY.games;
+    relayAdoptProj();
     feed.updatedAt = new Date(RELAY.asOf);
+  }
+
+  // Projections are worth taking from the relay on their own, even when this
+  // browser's own stats came through fine: Sleeper fails independently of ESPN.
+  function relayAdoptProj() {
+    var key = state.season + '/' + state.week;
+    var p = RELAY && RELAY.stats && RELAY.stats.proj;
+    if (!p || p.key !== key || !p.count) return;
+    var mine = feed.proj && feed.proj.key === key && feed.proj.index && feed.proj.index.count;
+    if (mine) return;
+    feed.proj = { key: key, index: p, at: RELAY.asOf || Date.now(), relayed: true };
+    feed.projError = '';
   }
   function relayAge() {
     if (!RELAY || !RELAY.asOf) return '';
@@ -3177,7 +3383,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         if (bag.sides[i]) ADOPTED[i] = true;
       });
       RELAY = bag.feed || null;
-      if (RELAY && MODE !== 'commish' && (!feed.sb || (feed.errors || []).length)) relayAdopt();
+      if (RELAY && MODE !== 'commish') {
+        if (!feed.sb || (feed.errors || []).length) relayAdopt();
+        else relayAdoptProj();
+      }
       tidy2(); update();
     });
   }
@@ -3201,6 +3410,18 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return true;
     });
   }
+
+  // Opening a second link from a page that is already showing a matchup only
+  // changes the hash: browsers treat that as the same document and run nothing.
+  // Without this, clicking the link for matchup 2 leaves matchup 1 on screen.
+  window.addEventListener('hashchange', function () {
+    if (!window.FFSYNC || !window.FFSYNC.configured()) return;
+    var h = window.FFSYNC.parseHash(location.hash);
+    if (!h) return;
+    var cur = window.FFSYNC.state.mid;
+    // A key means a fresh claim to spend; a different id means a different matchup.
+    if (h.key || h.mid !== cur) location.reload();
+  });
 
   function syncBoot() {
     var S = window.FFSYNC;
