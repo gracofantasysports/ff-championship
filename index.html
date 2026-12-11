@@ -283,6 +283,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 /* On a phone the tab is the only score header, so it has to carry both numbers. */
 .tabproj{display:block;font-size:11px;font-weight:700;color:var(--k50);letter-spacing:.02em;line-height:1.2}
 
+/* A player whose game is running: what he has scored, and under it where that is
+   heading. Blue italic is what the card already uses to mean "projected". */
+.pstack{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px}
+.psub{font-size:10.5px;font-weight:700;font-style:italic;color:var(--blue);letter-spacing:.02em;line-height:1}
+
 </style>
 </head>
 <body>
@@ -1966,12 +1971,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       s: s, n: n, slot: slot, kind: kind, ev: ev, game: g, filled: filled, pj: pj, pre: pre,
       label: kind === 'DEF' ? ((C.teamInfo(slot.team) || {}).name || slot.name || '') : slot.name,
       showPts: showPts,
-      // The pill: before kickoff, the projection. While the game runs, points
-      // already scored plus the share of the game still to play times the
-      // projection, so it converges on the real number as the clock runs down.
-      // Once the game is over, the actual score and nothing else.
-      points: (showPts && pj && g.state !== 'post' && blended !== null && blended !== undefined) ? blended : ev.total,
+      // Before kickoff the pill is the projection. Once the game is under way it
+      // is what he has really scored, with the live projection shown beneath it:
+      // points so far plus the share of the game left times the projection.
+      // After the whistle, the actual score and nothing else.
+      points: (showPts && pre && pj) ? blended : ev.total,
       isProj: !!(showPts && pre && pj),
+      liveProj: (showPts && !pre && g.state === 'in' && pj && blended !== null && blended !== undefined) ? blended : null,
       scored: pre ? 0 : ev.total,                       // what is already on the board
       projected: (blended === null || blended === undefined) ? ev.total : blended,
       locked: lockedSlot(s, n)
@@ -1982,7 +1988,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var id = ' data-pts="' + v.s + '-' + v.n + '"';
     if (!v.showPts) return '<span class="pill pill--none num"' + id + '>—</span>';
     var cls = v.isProj ? 'proj' : (v.game.state === 'post' ? 'final' : (v.game.state === 'in' ? 'live' : 'none'));
-    return '<span class="pill pill--' + cls + ' is-' + cls + ' num"' + id + '>' + fmt(v.points) + '</span>';
+    var pill = '<span class="pill pill--' + cls + ' is-' + cls + ' num"' + id + '>' + fmt(v.points) + '</span>';
+    // Only worth a second line while the number can still move, and only when it
+    // says something the pill does not.
+    if (v.liveProj === null || Math.abs(v.liveProj - v.points) < 0.005) return pill;
+    return '<span class="pstack">' + pill +
+      '<span class="psub num" data-proj="' + v.s + '-' + v.n + '">Proj ' + fmt(v.liveProj) + '</span></span>';
   }
   var ICON_SWAP = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h11M10.5 2.5l3 3-3 3M13.5 10.5h-11M5.5 7.5l-3 3 3 3"/></svg>';
   var ICON_LOCK = '<svg viewBox="0 0 14 16" width="11" height="12.5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="7" width="10" height="7.2" rx="1.2"/><path d="M4.5 7V4.9a2.5 2.5 0 0 1 5 0V7"/></svg>';
@@ -2116,7 +2127,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<img class="tabc conf--' + (s ? 'nfc' : 'afc') + '" src="' + MARK[s] + '" alt="' + (s ? 'NFC' : 'AFC') + '">' +
         '<span class="tabn">' + h(nm) + '</span>' +
         '<span class="num">' + fmt(started ? scored[s] : totals[s]) + '</span>' +
-        (started ? '<span class="tabproj num">proj ' + fmt(totals[s]) + '</span>' : '') + '</button>';
+        (started ? '<span class="tabproj num">Proj ' + fmt(totals[s]) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
