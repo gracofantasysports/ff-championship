@@ -1852,7 +1852,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       .then(function () {
         // Projections matter only while a game on the card is still to be played or in progress.
         var pending = neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; });
-        var have = feed.proj && feed.proj.key === key;
+        // Projections taken from the relay are a stand-in, not this browser's own
+        // answer. Treating them as fresh meant a card that adopted them once kept
+        // them for the rest of the session and never tried Sleeper for itself.
+        var have = feed.proj && feed.proj.key === key && !feed.proj.relayed;
         if (!pending || (have && !manual && Date.now() - feed.proj.at < 30 * 60000)) return;
         var q = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(function (p) { return 'position%5B%5D=' + p; }).join('&');
         return getJSON(SLEEPER + state.season + '/' + state.week + '?season_type=regular&' + q)
@@ -2662,7 +2665,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (feed.proj && feed.proj.relayed && neededGames().some(function (g) { return g.state === 'pre'; })) {
       notice += '<div class="notice"><p>Projections here come from the commissioner\u2019s card \u2014 this browser could not reach the projection feed. Scores are unaffected.</p></div>';
     }
-    if (feed.projError && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
+    if (feed.projError && !(feed.proj && feed.proj.relayed) && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
       notice += '<div class="notice"><p><strong>Projections could not be loaded</strong> (' + h(feed.projError) + '). Scores are not affected; players whose games have not started show 0.00.</p></div>';
     }
     if (feed.now && feed.now.season !== state.season) {
@@ -3418,6 +3421,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   function syncWatch(mid) {
     return window.FFSYNC.watch(mid, function (bag) {
+      var wasKey = state.season + '/' + state.week;
       if (bag.meta) {
         state.season = bag.meta.season || state.season;
         state.week = bag.meta.week || state.week;
@@ -3445,6 +3449,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         else relayAdoptProj();
       }
       tidy2(); update();
+      // The card boots on its own default week and fetches that straight away.
+      // When the database then says the matchup is a different week, everything
+      // on screen is stats for the wrong week until the next scheduled pass
+      // happens along. Go and get the right ones now.
+      if (state.season + '/' + state.week !== wasKey) refresh(true);
     });
   }
   function tidy2() { compactBench(state.sides[0]); compactBench(state.sides[1]); }
