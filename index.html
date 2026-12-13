@@ -1817,8 +1817,19 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function isFilled(slot) { return C.kindOf(slot.pos) === 'DEF' ? !!slot.team : !!slot.name; }
 
   // ------------------------------------------------------------ feed
-  function getJSON(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('the feed answered with error ' + r.status); return r.json(); });
+  // A feed that refuses outright fails in milliseconds. A feed that is silently
+  // dropped does not fail at all — the request simply hangs, for minutes, and
+  // everything waiting behind it hangs with it. Give every call a deadline.
+  function getJSON(url, ms) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, ms || 15000) : null;
+    var done = function () { if (timer) clearTimeout(timer); };
+    return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('the feed answered with error ' + r.status); return r.json(); })
+      .then(function (j) { done(); return j; }, function (e) {
+        done();
+        throw (e && e.name === 'AbortError') ? new Error('the feed did not answer in time') : e;
+      });
   }
   function neededGames() {
     if (!feed.sb) return [];
@@ -1850,6 +1861,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         }));
       })
       .then(function () {
+        // Scores are in. Put them on screen now rather than behind the
+        // projection fetch: projections are a bonus, scores are the point, and
+        // a card that waits for the slower of the two shows nothing meanwhile.
+        if (feed.sb) { feed.updatedAt = new Date(); feed.errors = errors.slice(); update(); }
+      })
+      .then(function () {
         // Projections matter only while a game on the card is still to be played or in progress.
         var pending = neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; });
         // Projections taken from the relay are a stand-in, not this browser's own
@@ -1858,7 +1875,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         var have = feed.proj && feed.proj.key === key && !feed.proj.relayed;
         if (!pending || (have && !manual && Date.now() - feed.proj.at < 30 * 60000)) return;
         var q = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(function (p) { return 'position%5B%5D=' + p; }).join('&');
-        return getJSON(SLEEPER + state.season + '/' + state.week + '?season_type=regular&' + q)
+        return getJSON(SLEEPER + state.season + '/' + state.week + '?season_type=regular&' + q, 12000)
           .then(function (rows) {
             var idx = C.parseProjections(rows);
             if (!idx.count) throw new Error('the list came back empty');
