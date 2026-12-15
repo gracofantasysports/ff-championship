@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="4d328f52">
+<html lang="en" data-build="484db94d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -166,6 +166,8 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 .ohead + .opt{border-top:0}
 .onone{padding:18px 16px;font-size:13px;color:var(--k50)}
 .pane{padding:14px 16px;overflow:auto}
+.fld{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;margin-bottom:5px}
+.fld span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--k50)}
 .fld--3{grid-template-columns:56px 1fr 74px}
 .fld--4{grid-template-columns:56px 1fr 74px 68px}
 .fld input,.fld select{border:1px solid #cdd5df;padding:6px 8px;font-size:13.5px;min-width:0;width:100%}
@@ -302,6 +304,16 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .gate p{margin:0 0 12px;font-size:15px;line-height:1.4}
 .gated .score,.gated .bar,.gated #notice,.gated .warn,.gated .ladder,.gated .benchwrap,.gated .notes,.gated .foot,.gated .help--foot{display:none!important}
 .tag:empty{display:none}
+.gate__head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.gate__head h1{margin:0;flex:1 1 auto}
+.gate__btns{display:flex;gap:8px;flex-wrap:wrap}
+.mrow{display:flex;align-items:center;gap:10px;border-top:1px solid #e6eaef;padding:4px 0}
+.mrow a{flex:1 1 auto;display:block;padding:12px 6px;color:inherit;text-decoration:none}
+.mrow a:hover,.mrow a:focus{background:#f3f6fb}
+.mrow a strong{display:block;font-size:17px;color:var(--blue)}
+.mrow a span{display:block;font-size:13px;color:var(--k50);margin-top:2px}
+.mrow--draft a strong{color:#4a3500}
+.mrow--draft{background:#fff9ec}
 
 </style>
 </head>
@@ -314,10 +326,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
 <div class="wrap">
   <div class="gate" id="gate" hidden>
-    <h1>Fantasy championship</h1>
+    <div class="gate__head"><h1>Fantasy championship</h1><span class="gate__btns" id="gateBtns"></span></div>
     <p id="gateMsg"></p>
-    <p id="gateLog" hidden><button class="btn btn--main" id="gateBtn" data-act="login">Commissioner log in</button>
-      <span class="help" id="gateHelp">to set up and publish a matchup</span></p>
+    <div id="gateList"></div>
     <p class="help" id="gateNote"></p>
   </div>
   <div class="score">
@@ -1609,7 +1620,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   var POOLSTORE = 'ffchamp.pool.v1', POOL_MAX_AGE = 12 * 3600000;
   var BUILD = document.documentElement.getAttribute('data-build') || '';
   var API = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
-  var STORE = 'ffchamp.v1';
+  // The downloaded file keeps its one card in the browser. The hosted page keeps only a matchup
+  // that is being set up and has not been published yet; published ones live in the database.
+  var HOSTED = !!(window.FFSYNC && window.FFSYNC.configured());
+  var STORE = HOSTED ? 'ffchamp.draft.v1' : 'ffchamp.v1';
+  if (HOSTED) { try { localStorage.removeItem('ffchamp.v1'); } catch (e) { /* storage unavailable */ } }   // the old scratch card: retired
   // The league's roster in the order Yahoo shows it in a matchup: QB, RB, RB, WR, WR, TE, W/R/T, K, DEF, then six bench spots.
   var STARTERS = ['QB', 'RB', 'RB', 'WR', 'WR', 'TE', 'FLEX', 'K', 'DEF'];
   var OLD_ORDER = [0, 3, 4, 1, 2, 5, 6, 7, 8]; // where each row sat when the card listed WR above RB
@@ -1706,6 +1721,29 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   // matchup, once it has loaded, or the commissioner's own card, once he has logged in.
   // Until then, and for anyone who arrives with neither, there is only the front door.
   var GATED = false, GATEMSG = 'One moment\u2026';
+  // Which screen the hosted page is on, read from the address when it loads:
+  //   ''        the list of matchups        (nothing after the address)
+  //   'm:<id>'  one matchup                 (#m=<id>)
+  //   'new'     a matchup being set up      (#new, commissioner only)
+  // Going from one to another reloads the page, so each starts clean.
+  var ROUTE = '';
+  var FRONT = { rows: null, err: '', del: '' };     // the list of matchups, once fetched
+  function routeOf(hash) {
+    var h = window.FFSYNC ? window.FFSYNC.parseHash(hash) : null;
+    return h ? 'm:' + h.mid : (String(hash || '').replace(/^#/, '') === 'new' ? 'new' : '');
+  }
+  function hasContent(st) {
+    return !!st && (st.sides || []).some(function (side) {
+      return side.manager || (side.starters || []).concat(side.bench || []).some(function (x) { return x.name || x.team; });
+    });
+  }
+  function readDraft() { try { var raw = localStorage.getItem(STORE); return raw ? tidy(JSON.parse(raw)) : null; } catch (e) { return null; } }
+  function dropDraft() { try { localStorage.removeItem(STORE); } catch (e) { /* storage unavailable */ } }
+  /** Go to another screen. Anything typed in the last second is sent first, so it is not lost to the reload. */
+  function leaveTo(hash) {
+    var go = function () { location.hash = hash; location.reload(); };
+    if (SYNCON && pushTimer) { clearTimeout(pushTimer); pushTimer = null; syncFlush(); setTimeout(go, 500); } else go();
+  }
 
   // A whole card as one string: "Copy setup" in Set up rosters, for carrying a card from
   // one of the commissioner's devices to another before it is published.
@@ -1727,9 +1765,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   var KEYSERR = '';
   var NEWCODE = '';          // the code a replacement has been armed for
   var RELAY = null;          // scores relayed by the commissioner's browser
-  var MLIST = null;          // published matchups, once looked up
-  var MLISTERR = '';
-  var MDEL = '';             // the matchup a delete has been armed for
   var RELAYME = false;       // this browser holds the relay key: read-only, but it publishes the scores
   var pushTimer = null;
   var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
@@ -1858,9 +1893,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     syncPush();
     try {
       if (PREVIEW) return;                                           // a preview never writes anything down
-      // Only the commissioner's own card is kept in the browser. A finalist's and the
-      // league's come from the database every time.
-      if (MODE !== 'commish') return;
+      // A published matchup lives in the database and nowhere else. What is kept here is
+      // the one being set up (or, in the downloaded file, its only card).
+      if (MODE !== 'commish' || SYNCON || GATED) return;
       localStorage.setItem(STORE, JSON.stringify(state));
     } catch (e) { /* storage unavailable */ }
   }
@@ -2458,7 +2493,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   function barHTML() {
     if (MODE === 'commish') {
-      return '<span class="who2">Commissioner</span><span class="sub">Both lineups editable, nothing locks</span>' +
+      var drafting = HOSTED && !SYNCON;
+      return (drafting ? '<span class="who2">New matchup</span><span class="sub">Not published yet \u2014 only you can see it</span>'
+        : '<span class="who2">Commissioner</span><span class="sub">Both lineups editable, nothing locks</span>') +
         '<span class="sub">Season</span><select id="selYear" aria-label="Season"></select>' +
         '<span class="sub">Week</span><select id="selWeek" aria-label="NFL week"></select>' +
         '<span class="sub">Preview</span><select id="selPreview" aria-label="Preview the card as someone else sees it">' +
@@ -2470,19 +2507,25 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
         '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
         (syncReady() ? '<button class="btn" id="btnShare" data-act="share">' + (SYNCON ? 'Link and codes' : 'Publish') + '</button>' : '') +
-        logButton() + '</span>';
+        navButtons() + logButton() + '</span>';
     }
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
         '<span class="sub">You can move your own players until each game kicks off</span>' +
         '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
-        logButton() + '</span>';
+        navButtons() + logButton() + '</span>';
     }
     return '<span class="who2">League view</span><span class="sub">' +
       (RELAYME ? 'Relaying scores to the league' : 'Read-only \u2014 log in to change a lineup') + '</span>' +
       '<span class="sp">' +
-      '<button class="btn btn--ghost" data-act="rules">Scoring</button>' + logButton() + '</span>';
+      '<button class="btn btn--ghost" data-act="rules">Scoring</button>' + navButtons() + logButton() + '</span>';
+  }
+  /** The way back to the list, and the way to start another matchup, for whoever is looking. */
+  function navButtons() {
+    if (!HOSTED || PREVIEW || !window.FFSYNC.state.on) return '';
+    return '<button class="btn btn--ghost" id="btnHome" data-act="home">All matchups</button>' +
+      (SYNCON ? '<button class="btn btn--ghost" id="btnNew" data-act="new">New matchup</button>' : '');
   }
   /** Everyone gets the same link, so everyone gets the same button. Who you are is what you type into it. */
   function logButton() {
@@ -2539,24 +2582,72 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
   function build() { builtMode = ''; render(); }
 
+  // ---- the front of the site: every matchup, for anyone ----
+  function loadFront() {
+    var S = window.FFSYNC;
+    FRONT.err = '';
+    return S.listAll().then(function (rows) {
+      return Promise.all(rows.map(function (r) {
+        return S.peek(r.mid).then(function (names) { r.names = names; return r; });
+      }));
+    }).then(function (rows) {
+      rows.sort(function (a, b) { return (b.season - a.season) || (b.week - a.week) || ((b.updatedAt || 0) - (a.updatedAt || 0)); });
+      FRONT.rows = rows;
+    }, function (e) { FRONT.rows = []; FRONT.err = (e && e.message) ? e.message : String(e); }).then(update);
+  }
+  function versus(names) {
+    var a = (names || [])[0], b = (names || [])[1];
+    return (a || b) ? (a || 'AFC champion') + ' v ' + (b || 'NFC champion') : 'Finalists not named yet';
+  }
+  function drawFront() {
+    var S = window.FFSYNC, com = !!(S && S.state.commish), loading = GATEMSG === 'One moment…';
+    $('gateMsg').textContent = GATEMSG; $('gateMsg').hidden = !GATEMSG;
+    $('gateBtns').innerHTML = loading || !S || !S.state.on ? '' :
+      '<button class="btn" id="btnNew" data-act="new">New matchup</button>' +
+      (com ? '<button class="btn btn--ghost" id="btnLog" data-act="logout">Log out</button>'
+           : '<button class="btn btn--ghost" id="btnLog" data-act="login">Commissioner log in</button>');
+    var out = '';
+    if (!loading && S && S.state.on) {
+      var draft = com ? readDraft() : null;
+      if (draft && hasContent(draft)) {
+        out += '<div class="mrow mrow--draft"><a href="#new"><strong>' + h(versus(draft.sides.map(function (x) { return x.manager; }))) + '</strong>' +
+          '<span>' + h(draft.season) + ' · Week ' + h(draft.week) + ' · not published yet — only you can see this. Continue setting it up</span></a>' +
+          '<button class="btn btn--ghost" data-act="draftDrop">Discard</button></div>';
+      }
+      if (FRONT.err) out += '<p class="warnbox">The list of matchups could not be loaded: ' + h(FRONT.err) + '</p>';
+      else if (FRONT.rows === null) out += '<p class="help">Fetching the matchups…</p>';
+      else if (!FRONT.rows.length) out += '<p class="help">No matchup has been published yet.</p>';
+      else FRONT.rows.forEach(function (m) {
+        out += '<div class="mrow"><a href="#m=' + h(m.mid) + '" data-mid="' + h(m.mid) + '"><strong>' + h(versus(m.names)) + '</strong>' +
+          '<span>' + h(m.season) + ' · Week ' + h(m.week) + (m.week >= CHAMPIONSHIP_WEEK ? ' · Championship' : '') + '</span></a>' +
+          (!com ? '' : FRONT.del === m.mid
+            ? '<button class="btn btn--warn" data-act="mdelyes" data-m="' + h(m.mid) + '">Delete for good</button>' +
+              '<button class="btn btn--ghost" data-act="mdelno">Keep it</button>'
+            : '<button class="btn btn--ghost" data-act="mdel" data-m="' + h(m.mid) + '">Delete</button>') + '</div>' +
+          (com && FRONT.del === m.mid ? '<p class="help">Deleting removes its lineups, relayed scores and codes, and its link stops working at once. There is no undo.</p>' : '');
+      });
+    }
+    if ($('gateList').innerHTML !== out) $('gateList').innerHTML = out;
+    $('gateNote').innerHTML = (NEWBUILD ? '<button class="btn" data-act="newBuild">A newer version of this page is available — load it</button> ' : '') +
+      (LOGNOTE ? h(LOGNOTE) + ' ' : '') + (BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '');
+    $('modeTag').textContent = ''; $('wkLabel').textContent = '';
+    builtMode = '';
+    drawAlert();
+  }
+  /** New matchup: anyone can press it, only the commissioner gets past the password. */
+  function goNew() {
+    var S = window.FFSYNC;
+    if (!S.state.commish) { openLogin({ need: 'commish', then: goNew }); return; }
+    // A blank card - unless one was started earlier and never published, which is picked
+    // up where it was left (it can be emptied from there).
+    if (!hasContent(readDraft())) { try { localStorage.setItem(STORE, JSON.stringify(freshState())); } catch (e) { /* storage unavailable */ } }
+    leaveTo('#new');
+  }
+
   function render() {
     document.body.classList.toggle('gated', GATED);
     $('gate').hidden = !GATED;
-    if (GATED) {
-      var loading = GATEMSG === 'One moment\u2026';
-      $('gateMsg').textContent = GATEMSG || 'To follow a matchup, open the link the commissioner sent you.';
-      $('gateLog').hidden = loading;
-      var isCom = !!(window.FFSYNC && window.FFSYNC.state.commish);
-      $('gateBtn').textContent = isCom ? 'Open my own card' : 'Commissioner log in';
-      $('gateBtn').setAttribute('data-act', isCom ? 'home' : 'login');
-      $('gateHelp').textContent = isCom ? '' : 'to set up and publish a matchup';
-      $('gateNote').innerHTML = (NEWBUILD ? '<button class="btn" data-act="newBuild">A newer version of this page is available \u2014 load it</button> ' : '') +
-        (LOGNOTE ? h(LOGNOTE) + ' ' : '') + (BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '');
-      $('modeTag').textContent = ''; $('wkLabel').textContent = '';
-      builtMode = '';
-      drawAlert();
-      return;
-    }
+    if (GATED) { drawFront(); return; }
     // What the bar and the rows are built for: the mode, and anything else the bar's buttons depend on.
     var shape = MODE + '/' + MY_SIDE + '/' + (RELAYME ? 'r' : '') + (SYNCON ? 's' : '') + (PREVIEW ? 'p' : '') +
       '/' + (window.FFSYNC ? window.FFSYNC.state.role : '');
@@ -2565,7 +2656,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       document.body.className = 'mode-' + MODE;      // GATED is false here, so there is no 'gated' class to keep
       $('bar').className = 'bar' + (MODE === 'team' ? (MY_SIDE ? ' bar--nfc' : ' bar--afc') : '');
       $('bar').innerHTML = barHTML();
-      $('modeTag').textContent = MODE === 'commish' ? 'Commissioner' : MODE === 'team' ? 'Finalist' : 'League view';
+      $('modeTag').textContent = MODE === 'commish' ? (HOSTED && !SYNCON ? 'New matchup' : 'Commissioner') : MODE === 'team' ? 'Finalist' : 'League view';
     }
     fillPeriodPickers();
     $('wkLabel').innerHTML = (state.week >= CHAMPIONSHIP_WEEK ? 'Championship &middot; ' : '') + h(state.season) + ' Week ' + h(state.week);
@@ -2750,6 +2841,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
           ? 'the spare-machine code may have been replaced. Log out, then log in with the current one.'
           : 'the commissioner password may have been changed. Log out, then log in again.')
           : 'The league database refused them (' + h(RELAYERR) + ').') + '</p></div>';
+    }
+    if (HOSTED && !SYNCON && MODE === 'commish' && window.FFSYNC.state.on) {
+      notice += '<div class="notice"><p><strong>This matchup is not published yet.</strong> It is kept in this browser and only you can see it. ' +
+        'Set the season, week, finalists and rosters \u2014 or leave any of them for later \u2014 then press Publish. ' +
+        '<button class="btn btn--ghost" data-act="draftBlank">Start again from blank</button></p></div>';
     }
     if (LOGNOTE) {
       notice += '<div class="notice notice--warn"><p>' + h(LOGNOTE) + ' <button class="btn" data-act="login">Log in</button></p></div>';
@@ -3125,7 +3221,17 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     else if (act === 'rules') openRules();
     else if (act === 'share') openShare();
     else if (act === 'login') openLogin();
-    else if (act === 'home') { location.hash = ''; location.reload(); }
+    else if (act === 'home') leaveTo('');
+    else if (act === 'new') goNew();
+    else if (act === 'draftDrop') { dropDraft(); update(); }
+    else if (act === 'draftBlank') { state = freshState(); save(); build(); refresh(true); }
+    else if (act === 'mdel') { FRONT.del = el.getAttribute('data-m'); update(); }
+    else if (act === 'mdelno') { FRONT.del = ''; update(); }
+    else if (act === 'mdelyes') {
+      el.disabled = true; el.textContent = 'Deleting\u2026';
+      window.FFSYNC.remove(el.getAttribute('data-m')).then(function () { FRONT.del = ''; return loadFront(); },
+        function (e) { FRONT.del = ''; FRONT.err = 'that matchup could not be deleted: ' + (e && e.message || e); update(); });
+    }
     else if (act === 'logout') doLogout();
     else if (act === 'endPreview') endPreview();
     else if (act === 'newBuild') location.replace(location.pathname + '?v=' + encodeURIComponent(NEWBUILD) + location.hash);
@@ -3187,58 +3293,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   function syncReady() { return !!(window.FFSYNC && window.FFSYNC.configured()); }
 
-  // Every matchup there is. Only a browser logged in as commissioner may ask.
-  function loadMatchups() {
-    if (!syncReady()) return;
-    MLISTERR = '';
-    window.FFSYNC.start()
-      .then(function () { return window.FFSYNC.listAll(); })
-      .then(function (rows) {
-        return Promise.all(rows.map(function (r) {
-          return window.FFSYNC.peek(r.mid).then(function (names) { r.names = names; return r; });
-        }));
-      })
-      .then(function (rows) { MLIST = rows; openShare(); })
-      .catch(function (e) {
-        MLISTERR = /permission/i.test(String(e && (e.code || e.message))) ? 'Log in as the commissioner to see the matchups.' : ((e && e.message) ? e.message : String(e));
-        MLIST = []; openShare();
-      });
-  }
   function loadKeys() {
     var S = window.FFSYNC;
     KEYSERR = '';
     S.keys(S.state.mid).then(function (k) { KEYS = k; if (!k) KEYSERR = 'This matchup has no codes stored.'; },
       function (e) { KEYSERR = 'The codes could not be read: ' + (e && e.message || e); })
       .then(function () { if ($('dlgShare').open) openShare(); });
-  }
-
-  function matchupsHTML() {
-    if (!syncReady() || MODE !== 'commish' || !window.FFSYNC.state.commish) return '';
-    var out = '<h3>All matchups</h3>';
-    if (MLISTERR) out += '<p class="warnbox">' + h(MLISTERR) + '</p>';
-    if (MLIST === null) {
-      return out + '<p><button class="btn btn--ghost" data-f="mlist">Show them</button></p>';
-    }
-    if (!MLIST.length) {
-      return out + '<p class="help">Nothing has been published yet.</p>' +
-        '<p><button class="btn btn--ghost" data-f="mlist">Look again</button></p>';
-    }
-    out += '<p class="help">Deleting one removes its lineups, its relayed scores and its codes, and its link ' +
-      'stops working at once. There is no undo.</p>';
-    MLIST.forEach(function (m) {
-      var here = window.FFSYNC.state.mid === m.mid;
-      var who = (m.names || []).filter(Boolean).join(' v ') || 'no names set';
-      out += '<div class="lrow"><div class="lrow-h"><strong>' + h(m.season + ' week ' + m.week) + '</strong> ' +
-        '<span class="help">' + h(who) + (here ? ' \u00b7 open now' : '') + '</span></div>' +
-        '<div class="lrow-b"><code class="lcode">' + h(m.mid) + '</code>' +
-        (here ? '' : '<button class="btn btn--ghost" data-f="mopen" data-m="' + h(m.mid) + '">Open</button>') +
-        (MDEL === m.mid
-          ? '<button class="btn btn--warn" data-f="mdelyes" data-m="' + h(m.mid) + '">Delete for good</button>' +
-            '<button class="btn btn--ghost" data-f="mdelno">Keep it</button>'
-          : '<button class="btn btn--ghost" data-f="mdel" data-m="' + h(m.mid) + '">Delete</button>') +
-        '</div></div>';
-    });
-    return out;
   }
 
   function syncHTML() {
@@ -3289,22 +3349,20 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<p class="help">While this page is open your scores are relayed to the league, for anyone whose browser cannot reach ESPN.</p>' +
         '<p><button class="btn" data-f="relayNow">Push scores to the league now</button> ' +
         '<span class="help">' + (RELAY && RELAY.asOf ? 'last pushed ' + h(relayAge()) : 'not pushed yet') + '</span></p>';
-      return out + matchupsHTML() +
-        '<p><button class="btn btn--ghost" data-f="mnew">Start a new matchup</button> ' +
-        '<span class="help">leaves this one as it is and opens your own card, ready to set up and publish</span></p>';
+      return out;
     }
 
     if (SYNCON) {
       return out + '<p class="help">This card is live. Everyone with the link sees the same lineups, and they update as they change.</p>';
     }
 
-    // No matchup open: this is the commissioner's own card, not yet published.
+    // A matchup being set up.
     out += '<h3>Publish this matchup</h3>' +
-      '<p class="help">Publishing puts this matchup in the league database and gives you one link for everybody, ' +
-      'a code for each finalist and one for a spare machine.</p>';
+      '<p class="help">Publishing makes it official: it goes on the list of matchups for everyone to see, and you get a code ' +
+      'for each finalist and one for a spare machine. Anything left empty can be filled in afterwards.</p>';
     if (!S.state.commish) return out + '<p class="warnbox">Publishing needs the league database, and this page could not reach it. Reload when you are back online, then log in.</p>';
     out += '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
-    return out + matchupsHTML();
+    return out;
   }
 
   function shareHTML() {
@@ -3345,23 +3403,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       t.disabled = true; t.textContent = 'Replacing…';
       S.newCode(S.state.mid, t.getAttribute('data-k')).then(function (k) { KEYS = k; NEWCODE = ''; openShare(); },
         function (err) { NEWCODE = ''; KEYSERR = ''; SYNCMSG = 'That code could not be replaced: ' + (err && err.message || err); openShare(); });
-    }
-    else if (f === 'mlist') { MLIST = null; MDEL = ''; loadMatchups(); t.textContent = 'Looking…'; }
-    else if (f === 'mopen') { location.hash = '#m=' + t.getAttribute('data-m'); location.reload(); }
-    else if (f === 'mnew') { location.hash = ''; location.reload(); }
-    else if (f === 'mdel') { MDEL = t.getAttribute('data-m'); openShare(); }
-    else if (f === 'mdelno') { MDEL = ''; openShare(); }
-    else if (f === 'mdelyes') {
-      var mid = t.getAttribute('data-m'), wasHere = S.state.mid === mid;
-      t.disabled = true; t.textContent = 'Deleting…';
-      S.remove(mid).then(function () {
-        MDEL = '';
-        if (wasHere) { location.hash = ''; location.reload(); return; }
-        MLIST = null; loadMatchups();
-      }).catch(function (e) {
-        MLISTERR = 'That matchup could not be deleted: ' + (e && e.message || e);
-        MDEL = ''; openShare();
-      });
     }
     else if (f === 'mailAll') {
       var to = ($('inMailTo') || {}).value || '';
@@ -3667,7 +3708,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     RELAYME = r.role === 'relay';
     MODE = r.role === 'commish' ? 'commish' : (r.role === 'team' ? 'team' : 'view');
     MY_SIDE = r.side >= 0 ? r.side : 0;
-    if (MODE !== 'commish') { KEYS = null; KEYSERR = ''; MLIST = null; }
+    if (MODE !== 'commish') { KEYS = null; KEYSERR = ''; }
     // A browser that is no longer the commissioner has no business in his dialogs.
     if (MODE !== 'commish') ['dlgSetup', 'dlgShare'].forEach(function (id) { var d = $(id); if (d && d.open) d.close(); });
     if (was !== MODE + '/' + MY_SIDE + '/' + RELAYME) { builtMode = ''; RELAYERR = ''; }
@@ -3698,45 +3739,53 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   // Without this, clicking the link for matchup 2 leaves matchup 1 on screen.
   window.addEventListener('hashchange', function () {
     if (!window.FFSYNC || !window.FFSYNC.configured()) return;
-    var h = window.FFSYNC.parseHash(location.hash);
-    if (h && h.mid !== window.FFSYNC.state.mid) location.reload();
+    if (routeOf(location.hash) !== ROUTE) location.reload();
   });
 
   function syncBoot() {
     var S = window.FFSYNC;
     if (!S || !S.configured()) return Promise.resolve(false);
     var h = S.parseHash(location.hash);
+    ROUTE = routeOf(location.hash);
     return S.start().then(function (ok) {
       if (!ok) {
-        // No database: there is nothing to log in to and no matchup to show. With no
-        // matchup asked for, the page can still be a calculator on its own.
+        // No database: no list, no matchup, nothing to log in to. With no matchup asked
+        // for, the page can still be a calculator on its own.
         if (h) GATEMSG = 'The league database could not be reached from here, so the matchup cannot be shown. Check your connection and reload.';
         else { GATED = false; MODE = 'commish'; SYNCMSG = 'The league database could not be reached, so this card is working on its own and cannot be published.'; }
         return false;
       }
-      // No matchup in the address. The commissioner, once logged in, gets his own
-      // card to set up and publish. Anyone else gets the front door.
-      if (!h) {
-        return S.session('').then(function () {
-          LOGNOTE = S.state.note || '';
-          GATED = !S.state.commish; GATEMSG = '';
-          if (!GATED) MODE = 'commish';
-          return false;
-        }, function () { GATEMSG = ''; return false; });
+      if (h) {
+        return syncJoin(h).catch(function (e) {
+          // Not there (deleted, or mistyped). Say so, and show what there is.
+          GATEMSG = 'That link did not open a matchup: ' + (e && e.message || e) + '. These are the ones there are.';
+          ROUTE = '';
+          return S.session('').then(loadFront, loadFront).then(function () { return false; });
+        });
       }
-      return syncJoin(h).catch(function (e) {
-        GATEMSG = 'That link did not open a matchup: ' + (e && e.message || e) + '.';
-        return S.session('').then(function () { return false; }, function () { return false; });
+      return S.session('').then(function () {}, function () {}).then(function () {
+        LOGNOTE = S.state.note || '';
+        if (ROUTE === 'new' && S.state.commish) {
+          // A matchup being set up: the commissioner's, in this browser, until he publishes it.
+          GATED = false; GATEMSG = ''; MODE = 'commish';
+          return false;
+        }
+        // The front of the site: every matchup, for anyone.
+        GATEMSG = '';
+        if (ROUTE === 'new') { ROUTE = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} setTimeout(goNew, 0); }
+        loadFront();
+        return false;
       });
     });
   }
 
   // ---- logging in and out ----
   var LOGNOTE = '';          // a login that has stopped working, said once at the top of the card
-  function openLogin() {
+  function openLogin(opts) {
     var S = window.FFSYNC;
+    opts = opts || {};
     var body = '<div class="pane login">' +
-      '<p class="help">' + (SYNCON
+      '<p class="help">' + (opts.need === 'commish' ? 'Starting a matchup needs the commissioner password.' : SYNCON
         ? 'Finalists: type the code the commissioner sent you. It looks like <code>NFC-7KQ2M-N4PX3</code>; capitals and dashes do not matter. ' +
           'The commissioner types the commissioner password.'
         : 'Type the commissioner password.') + '</p>' +
@@ -3744,7 +3793,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       'aria-label="Code or password" placeholder="Code or password"></p>' +
       '<p><label class="help"><input type="checkbox" id="inLoginShow"> Show what I type</label></p>' +
       '<p class="inline"><button class="btn btn--main" id="btnLoginGo">Log in</button> <span id="loginMsg" class="help" role="status"></span></p></div>';
-    openSheet('Log in', SYNCON ? 'To change a lineup' : 'To publish a matchup', body);
+    openSheet('Log in', opts.need === 'commish' ? 'To start a new matchup' : SYNCON ? 'To change a lineup' : 'As commissioner', body);
     var inp = $('inLogin'), msg = $('loginMsg');
     function go() {
       msg.textContent = 'Checking…'; $('btnLoginGo').disabled = true;
@@ -3753,13 +3802,16 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         return S.login(inp.value, SYNCON ? S.state.mid : '');
       }).then(function (r) {
         LOGNOTE = ''; SYNCMSG = '';
-        applyRole(r);
-        closeSheet();
-        if (!SYNCON) {                              // no matchup open: the password opens the commissioner's own card
-          GATED = MODE !== 'commish'; GATEMSG = '';
-          if (!GATED) { build(); refresh(true); }
+        if (SYNCON) applyRole(r);                   // on a matchup: become whatever was logged in as
+        if (opts.need === 'commish' && r.role !== 'commish') {
+          update();
+          msg.textContent = 'That is a finalist\u2019s code. Starting a matchup needs the commissioner password.';
+          $('btnLoginGo').disabled = false; inp.focus(); inp.select();
+          return;
         }
+        closeSheet();
         update();
+        if (opts.then) { opts.then(); return; }
         if (MODE === 'commish') refreshPlayers(false);
         if (SYNCON && (MODE === 'commish' || RELAYME) && feed.sb) relayPublish();
       }, function (e) {
@@ -3779,7 +3831,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     clearTimeout(pushTimer);
     S.logout(SYNCON ? S.state.mid : '').then(function (r) {
       LOGNOTE = '';
-      if (!SYNCON) { GATED = true; GATEMSG = ''; MODE = 'view'; update(); return; }   // his own card goes back behind the front door
+      if (ROUTE === 'new') { leaveTo(''); return; }       // a matchup being set up is the commissioner's alone
+      if (!SYNCON) { update(); return; }                  // the list: the same list, without his extras
       applyRole(r);
       BASE = { meta: null, sides: [null, null] };     // whatever was unsent is gone with the login
       if (LASTBAG) adopt(LASTBAG); else update();
@@ -3796,6 +3849,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return S.create(state);
     }).then(function (made) {
       SYNCON = true; MODE = 'commish'; RELAYME = false;
+      ROUTE = 'm:' + made.mid;
+      dropDraft();                                                   // it is a matchup now, not something being set up
       BASE = { meta: metaKey(), sides: [sideKey(0), sideKey(1)] };   // exactly what was just written
       KEYS = made.keys; KEYSERR = '';
       SYNCMSG = ''; LOGNOTE = '';
