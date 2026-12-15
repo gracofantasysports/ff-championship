@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="13439951">
+<html lang="en" data-build="df3cd8ae">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -167,10 +167,6 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 .ohead + .opt{border-top:0}
 .onone{padding:18px 16px;font-size:13px;color:var(--k50)}
 .pane{padding:14px 16px;overflow:auto}
-.sfoot{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid #e6eaef;flex-wrap:wrap}
-.sfoot .btn:last-child{margin-left:auto}
-.fld{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;margin-bottom:5px}
-.fld span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--k50)}
 .fld--3{grid-template-columns:56px 1fr 74px}
 .fld--4{grid-template-columns:56px 1fr 74px 68px}
 .fld input,.fld select{border:1px solid #cdd5df;padding:6px 8px;font-size:13.5px;min-width:0;width:100%}
@@ -2494,15 +2490,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<small>' + h(o.where) + ' · ' + h(note) + '</small></span>' +
         '<span class="opts num">' + (v.showPts ? fmt(v.points) : '—') + '</span></button>';
     }).join('');
-    if (!opts.length && MODE !== 'commish') rows = '<div class="onone">Nobody else on this roster can play that spot.</div>';
-
-    if (MODE === 'commish') {
-      rows += '<div class="ohead">Or</div><button class="opt" data-act="edit">' +
-        '<span class="obadge">✎</span><span class="oname">' +
-        (hereFilled ? 'Change who this player is' : 'Type a player into this spot') +
-        '<small>Pick a different name from the player list</small></span>' +
-        '<span class="opts num">—</span></button>';
-    }
+    // This window only moves players who are already on the roster. Who is on the roster
+    // is decided in one place, Set up rosters, so there is one way to get it wrong, not two.
+    if (!opts.length) rows = '<div class="onone">Nobody else on this roster can play that spot.' +
+      (MODE === 'commish' ? ' To put a different player here, use Set up rosters.' : '') + '</div>';
     if (n < STARTERS.length && hereFilled && !lockedSlot(s, n)) {
       rows += '<div class="ohead">Or</div><button class="opt opt--gap" data-act="bench">' +
         '<span class="obadge">BN</span><span class="oname">Move ' + h(labelAt(s, n)) + ' to the bench' +
@@ -2515,34 +2506,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     sheetEl.addEventListener('click', function (e) {
       var opt = e.target.closest('.opt'); if (!opt || !sheetFrom) return;
       var f = sheetFrom;
-      if (opt.dataset.act === 'edit') openPlayerEdit(f.s, f.n);
-      else if (opt.dataset.act === 'bench') doBenchOnly(f.s, f.n);
+      if (opt.dataset.act === 'bench') doBenchOnly(f.s, f.n);
       else doMove(f.s, f.n, Number(opt.dataset.to));
     });
     var first = sheetEl.querySelector('.opt, .x'); if (first) first.focus();
-  }
-
-  /** Commissioner: type a different player straight into a spot. */
-  function openPlayerEdit(s, n) {
-    var slot = slotOf(s, n), isDef = C.kindOf(slot.pos) === 'DEF';
-    var lab = n < STARTERS.length ? STARTERS[n] : 'BN ' + (n - STARTERS.length + 1);
-    var teamOpts = '<option value=""></option>' + C.TEAMS.map(function (t) {
-      return '<option' + (t.abbr === slot.team ? ' selected' : '') + '>' + t.abbr + '</option>';
-    }).join('');
-    var posOpts = BENCH_POS.map(function (p) { return '<option' + (p === slot.pos ? ' selected' : '') + '>' + p + '</option>'; }).join('');
-    var body = '<div class="pane">' +
-      (n >= STARTERS.length ? '<label class="fld"><span>Position</span><select data-s="' + s + '" data-n="' + n + '" data-f="pos">' + posOpts + '</select></label>' : '') +
-      '<label class="fld"><span>' + h(lab) + '</span><input class="name" type="text" autocomplete="off" spellcheck="false" ' +
-      'data-s="' + s + '" data-n="' + n + '" data-f="name" value="' + h(isDef ? (slot.name || slot.team) : slot.name) + '" placeholder="Player name"></label>' +
-      '<label class="fld"><span>Team</span><select data-s="' + s + '" data-n="' + n + '" data-f="team">' + teamOpts + '</select></label>' +
-      '<p class="note">Type to search the player list. Empty the name to clear the spot. For a defence, type the team.</p></div>' +
-      '<div class="sfoot"><button class="btn" data-act="doneEdit">Done</button></div>';
-    openSheet(slot.name || slot.team ? 'Change this player' : 'Add a player', lab + ' · ' + sideLabel(s), body);
-    bindEditing(sheetEl);
-    sheetEl.addEventListener('click', function (e) {
-      if (e.target.closest('[data-act="doneEdit"]')) { compactBench(state.sides[s]); save(); closeSheet(); render(); }
-    });
-    var inp = sheetEl.querySelector('input[data-f="name"]'); if (inp) { inp.focus(); inp.select(); }
   }
 
   // ------------------------------------------------------------ drawing the page
@@ -2933,7 +2900,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       var c = JSON.parse(localStorage.getItem(POOLSTORE) || 'null');
       if (!c || !c.data || !(c.season >= PL.season)) return;
       POOL.season = c.season;
-      POOL.espn = C.parsePlayers(c.data); POOL.espnAt = Number(c.at) || 0; POOL.espnTeams = Number(c.teams) || 0;
+      POOL.espn = C.parsePlayers(c.data); POOL.espnAt = Number(c.at) || 0; POOL.espnTeams = Number(c.teams) || 0; POOL.err = String(c.err || '');
       rebuildPool();
     } catch (e) { /* no cache */ }
   }
@@ -2943,26 +2910,29 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (seasonNow() < PL.season) return Promise.resolve(false);                // rosters are today's; never lay them over a newer list
     if (!force && POOL.espn && POOL.season === seasonNow() && Date.now() - POOL.espnAt < POOL_MAX_AGE) return Promise.resolve(false);
     POOL.busy = true; POOL.err = ''; poolStatus();
-    var teams = Object.keys(C.ESPN_TEAM_IDS), got = [], ok = 0, firstErr = '';
-    function one() {
-      var ab = teams.shift(); if (!ab) return Promise.resolve();
+    var teams = Object.keys(C.ESPN_TEAM_IDS), again = [], missing = [], got = [], ok = 0, firstErr = '';
+    function ask(ab, miss) {
       return getJSON(API + 'teams/' + C.ESPN_TEAM_IDS[ab] + '/roster', 15000).then(function (j) {
         var r = C.parseRoster(j, ab);
         // A team with a handful of names is a reply that was not a roster.
         if (r.players.length >= 8) { ok++; got = got.concat(r.players); }
-        else if (!firstErr) firstErr = 'the reply for ' + ab + ' was not a roster';
-      }, function (e) { if (!firstErr) firstErr = (e && e.message) || String(e); }).then(one);
+        else { miss.push(ab); if (!firstErr) firstErr = 'the reply for ' + ab + ' was not a roster'; }
+      }, function (e) { miss.push(ab); if (!firstErr) firstErr = (e && e.message) || String(e); });
     }
-    return Promise.all([one(), one(), one(), one()]).then(function () {
+    function one() { var ab = teams.shift(); return ab ? ask(ab, again).then(one) : Promise.resolve(); }
+    // The feed drops a request now and then: anyone who did not answer is asked once more.
+    function retry() { var ab = again.shift(); return ab ? ask(ab, missing).then(retry) : Promise.resolve(); }
+    return Promise.all([one(), one(), one(), one()]).then(retry).then(function () {
       POOL.busy = false;
       if (ok < 16) {                              // half the league missing is a failure, not a list
         POOL.err = firstErr || 'no rosters came back';
         poolStatus(); return false;
       }
       POOL.espn = C.mergePlayers([], [got]); POOL.espnAt = Date.now(); POOL.espnTeams = ok;
-      POOL.err = ok < 32 ? (32 - ok) + ' teams did not answer' : '';
+      POOL.err = missing.length ? 'no roster came back for ' + missing.join(', ') + ', so ' +
+        (missing.length > 1 ? 'those teams are' : 'that team is') + ' from the built-in list' : '';
       POOL.season = seasonNow();
-      try { localStorage.setItem(POOLSTORE, JSON.stringify({ at: POOL.espnAt, season: POOL.season, teams: ok, data: C.packPlayers(POOL.espn) })); } catch (e) { /* storage unavailable */ }
+      try { localStorage.setItem(POOLSTORE, JSON.stringify({ at: POOL.espnAt, season: POOL.season, teams: ok, err: POOL.err, data: C.packPlayers(POOL.espn) })); } catch (e) { /* storage unavailable */ }
       rebuildPool(); bindTeamless(); update(); poolStatus();
       return true;
     });
@@ -3034,7 +3004,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var n = PLAYERS.length + ' quarterbacks, backs, receivers, tight ends and kickers';
     if (POOL.espn) {
       return 'Player list: ' + n + '. Teams are from ESPN’s current rosters, fetched ' + whenText(POOL.espnAt) +
-        ' (' + POOL.espnTeams + ' of 32 teams)' + (POOL.err ? ' — the last refresh had trouble: ' + POOL.err : '') + '.';
+        ' (' + POOL.espnTeams + ' of 32 teams)' + (POOL.err ? ' — ' + POOL.err : '') + '.';
     }
     return 'Player list: ' + n + ', from the list built into this page (rosters through week ' + PL.throughWeek + ' of ' + PL.season + ')' +
       (POOL.sleeper ? ', plus everyone with a projection this week' : '') + '. ' +
