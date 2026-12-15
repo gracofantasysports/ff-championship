@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="484db94d">
+<html lang="en" data-build="cb471cbf">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,9 +21,12 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .conf{display:block;height:38px;width:auto;flex:0 0 auto}
 
 .band{background:var(--blue);color:#fff}
-.band .in{max-width:1140px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.band .in{max-width:1140px;margin:0 auto;padding:10px 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.band__l{display:flex;align-items:center;gap:14px;min-width:0}
+.band__r{display:flex;align-items:center;gap:8px;justify-self:end}
 .band .logo{height:18px}
-.band .wk{margin-left:auto;font-weight:700;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.82)}
+
+.band .wk{text-align:center;font-weight:700;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.82)}
 .band .tag{font-weight:800;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;background:rgba(255,255,255,.16);padding:4px 10px}
 
 .wrap{max-width:1140px;margin:0 auto;padding:0 20px 60px}
@@ -314,14 +317,28 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .mrow a span{display:block;font-size:13px;color:var(--k50);margin-top:2px}
 .mrow--draft a strong{color:#4a3500}
 .mrow--draft{background:#fff9ec}
+/* the top band's own buttons: white on blue */
+.band .btn{background:transparent;border:1px solid rgba(255,255,255,.65);color:#fff;padding:6px 12px;font-size:12.5px;white-space:nowrap}
+.band .btn:hover,.band .btn:focus{background:rgba(255,255,255,.16)}
+.band .btn--solid{background:#fff;color:var(--blue);border-color:#fff}
+.band .btn--solid:hover,.band .btn--solid:focus{background:#e8eefc}
+@media(max-width:700px){
+ /* logo and buttons on one line, the description centred beneath them */
+ .band .in{grid-template-columns:1fr auto;row-gap:6px}
+ .band .wk{grid-column:1 / -1;grid-row:2}
+ .band .wk:empty{display:none}
+ /* no room for the badge beside the buttons; the bar just below says the same thing */
+ .band .tag{display:none}
+ .band .btn{padding:5px 9px;font-size:12px}
+}
 
 </style>
 </head>
 <body>
 <div class="band"><div class="in">
-  <span class="logo"><svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080.03 163"><g id="Layer_2" data-name="Layer 2"><g id="Layer_1-2" data-name="Layer 1"><polygon class="cls-1" points="47.05 0 94.08 0 47.02 81.49 94.08 163 47.05 163 0 81.49 47.05 0"/><polygon class="cls-1" points="141.1 0 183.06 67.15 136.03 67.15 94.08 0 141.1 0"/><polygon class="cls-1" points="111.38 81.5 188.16 81.5 141.1 163 94.08 163 127.86 104.47 111.38 104.47 111.38 81.5"/><path class="cls-1" d="M1061.4,44.2a8.65,8.65,0,1,1,2.52,6.1A8.65,8.65,0,0,1,1061.4,44.2Zm8.65,9.94a9.94,9.94,0,1,0-7-2.92A9.94,9.94,0,0,0,1070.05,54.14Z"/><path class="cls-1" d="M1067.91,48.83h-1.26V39.44H1071c1.54,0,3.08.54,3.08,2.52a2.31,2.31,0,0,1-1.3,2.25c.53.23,1.07.46,1.12,1.76l.08,1.71c0,.52.08.71.47.94v.21h-1.55a10.89,10.89,0,0,1-.23-2.35c0-.78-.16-1.68-1.67-1.68h-3.06Zm0-5.11h2.93c.93,0,1.91-.24,1.91-1.63a1.47,1.47,0,0,0-1.68-1.57h-3.16Z"/><path class="cls-1" d="M692.94,143h48.44L687.83,34.19h-68L570.55,143h45.08l8.77-19.55h59.53Zm-59-40.79L653.83,58l20.33,44.18Z"/><path class="cls-1" d="M528.05,100.48c6,0,23.64-7.33,27.26-11.86,5.75-7.18,5.75-23.43,2.88-33.93-5.58-20.5-53.08-20.5-53.08-20.5H416.75V143h43.34V113.2h39.08c4.24,0,13.6,1.7,13.6,9.36V143h45.92s.34-23.61-1.74-28.9C551.51,100.09,522.11,100.48,528.05,100.48Zm-23.5-11.91H460.09V59.68h43.62s10.83-1.17,10.83,14.59C514.54,88.62,504.55,88.57,504.55,88.57Z"/><path class="cls-1" d="M1050.06,49.92c-18.25-19-69.33-15.73-69.33-15.73v.1c-8.07-.38-51.33-1.44-67.86,15.79-11,11.46-9.07,38.22-9.07,38.22s-1.8,29,12.9,41.12c18.65,15.26,65.49,13.7,65.49,13.7V143c7.72.12,47.26.05,64-13.71,14.72-12.07,12.9-41.12,12.9-41.12S1061,61.39,1050.06,49.92Zm-39.68,61.17c-8.43,7.47-29.65,6.2-29.65,6.2v.22c-4.74.14-21,.1-28.19-6.27-4.31-3.81-2.89-23.9-2.89-23.9s-1.59-18.83,3.36-23.4c6.24-5.76,29.18-4.79,29.18-4.79V59c5-.09,22.38-.08,27.73,4.81,5,4.57,3.33,23.44,3.33,23.44s1.45,20-2.87,23.84Z"/><path class="cls-1" d="M843.77,101v3.11c0,12.44-8.86,13.29-27.29,13.29-26.68,0-27.78-6.1-27.78-21.93V79c0-15.14,2.44-20.09,27.78-20.09,15.07,0,25.55.71,27.08,10.17V73.2H889.3V69c-.89-31.8-22.21-34.78-67.94-34.78C772.51,34.22,743,39.3,743,74.39v27.43C743,140.6,776.05,142,821.36,142c19.32,0,37.74.14,52.83-7.79s15.32-18.51,15.32-30.11V101Z"/><path class="cls-1" d="M397.08,68.06c0-33.65-30.65-33.8-73.74-33.8-48.85,0-79,5.24-79,40.31V102c0,34.34,26.65,40,79,40,59.5,0,73.74-6.51,73.74-42.3l1.31-17.19H322.67l-1.33,15.88H352c0,14.71-6,20.4-28.64,20.4-23.09,0-33.3-2-33.3-20.79V80.8c.45-17.12,1.34-23.35,33.3-23.35,13.32,0,27.77-.14,28.64,10.61Z"/></g></g></svg></span>
-  <span class="tag" id="modeTag"></span>
+  <span class="band__l"><span class="logo"><svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080.03 163"><g id="Layer_2" data-name="Layer 2"><g id="Layer_1-2" data-name="Layer 1"><polygon class="cls-1" points="47.05 0 94.08 0 47.02 81.49 94.08 163 47.05 163 0 81.49 47.05 0"/><polygon class="cls-1" points="141.1 0 183.06 67.15 136.03 67.15 94.08 0 141.1 0"/><polygon class="cls-1" points="111.38 81.5 188.16 81.5 141.1 163 94.08 163 127.86 104.47 111.38 104.47 111.38 81.5"/><path class="cls-1" d="M1061.4,44.2a8.65,8.65,0,1,1,2.52,6.1A8.65,8.65,0,0,1,1061.4,44.2Zm8.65,9.94a9.94,9.94,0,1,0-7-2.92A9.94,9.94,0,0,0,1070.05,54.14Z"/><path class="cls-1" d="M1067.91,48.83h-1.26V39.44H1071c1.54,0,3.08.54,3.08,2.52a2.31,2.31,0,0,1-1.3,2.25c.53.23,1.07.46,1.12,1.76l.08,1.71c0,.52.08.71.47.94v.21h-1.55a10.89,10.89,0,0,1-.23-2.35c0-.78-.16-1.68-1.67-1.68h-3.06Zm0-5.11h2.93c.93,0,1.91-.24,1.91-1.63a1.47,1.47,0,0,0-1.68-1.57h-3.16Z"/><path class="cls-1" d="M692.94,143h48.44L687.83,34.19h-68L570.55,143h45.08l8.77-19.55h59.53Zm-59-40.79L653.83,58l20.33,44.18Z"/><path class="cls-1" d="M528.05,100.48c6,0,23.64-7.33,27.26-11.86,5.75-7.18,5.75-23.43,2.88-33.93-5.58-20.5-53.08-20.5-53.08-20.5H416.75V143h43.34V113.2h39.08c4.24,0,13.6,1.7,13.6,9.36V143h45.92s.34-23.61-1.74-28.9C551.51,100.09,522.11,100.48,528.05,100.48Zm-23.5-11.91H460.09V59.68h43.62s10.83-1.17,10.83,14.59C514.54,88.62,504.55,88.57,504.55,88.57Z"/><path class="cls-1" d="M1050.06,49.92c-18.25-19-69.33-15.73-69.33-15.73v.1c-8.07-.38-51.33-1.44-67.86,15.79-11,11.46-9.07,38.22-9.07,38.22s-1.8,29,12.9,41.12c18.65,15.26,65.49,13.7,65.49,13.7V143c7.72.12,47.26.05,64-13.71,14.72-12.07,12.9-41.12,12.9-41.12S1061,61.39,1050.06,49.92Zm-39.68,61.17c-8.43,7.47-29.65,6.2-29.65,6.2v.22c-4.74.14-21,.1-28.19-6.27-4.31-3.81-2.89-23.9-2.89-23.9s-1.59-18.83,3.36-23.4c6.24-5.76,29.18-4.79,29.18-4.79V59c5-.09,22.38-.08,27.73,4.81,5,4.57,3.33,23.44,3.33,23.44s1.45,20-2.87,23.84Z"/><path class="cls-1" d="M843.77,101v3.11c0,12.44-8.86,13.29-27.29,13.29-26.68,0-27.78-6.1-27.78-21.93V79c0-15.14,2.44-20.09,27.78-20.09,15.07,0,25.55.71,27.08,10.17V73.2H889.3V69c-.89-31.8-22.21-34.78-67.94-34.78C772.51,34.22,743,39.3,743,74.39v27.43C743,140.6,776.05,142,821.36,142c19.32,0,37.74.14,52.83-7.79s15.32-18.51,15.32-30.11V101Z"/><path class="cls-1" d="M397.08,68.06c0-33.65-30.65-33.8-73.74-33.8-48.85,0-79,5.24-79,40.31V102c0,34.34,26.65,40,79,40,59.5,0,73.74-6.51,73.74-42.3l1.31-17.19H322.67l-1.33,15.88H352c0,14.71-6,20.4-28.64,20.4-23.09,0-33.3-2-33.3-20.79V80.8c.45-17.12,1.34-23.35,33.3-23.35,13.32,0,27.77-.14,28.64,10.61Z"/></g></g></svg></span><span class="tag" id="modeTag"></span></span>
   <span class="wk" id="wkLabel"></span>
+  <span class="band__r" id="bandBtns"></span>
 </div></div>
 
 <div class="wrap">
@@ -1429,7 +1446,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       var keys = { k_0: rand(KEY_LEN), k_1: rand(KEY_LEN), k_relay: rand(KEY_LEN) };
       var meta = {
         season: state.season, week: state.week, status: 'open',
-        commishEmail: state.email || '',
+        commishEmail: state.email || '', title: String(state.title || ''),
         rules: state.rules, updatedAt: Date.now()
       };
       return fb.fs.setDoc(mDoc(fb, mid), meta)
@@ -1486,7 +1503,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       var fb = S.fb;
       return fb.fs.updateDoc(mDoc(fb, S.mid), {
         season: state.season, week: state.week, rules: state.rules,
-        commishEmail: state.email || '', status: status || 'open', updatedAt: Date.now()
+        commishEmail: state.email || '', title: String(state.title || ''), status: status || 'open', updatedAt: Date.now()
       });
     },
 
@@ -1498,14 +1515,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       });
     },
 
-    /* Commissioner: every matchup there is, newest first. */
+    /* Every matchup there is, for the list at the front of the site. Anyone may ask. */
     listAll: function () {
       var fb = S.fb;
       return fb.fs.getDocs(fb.fs.collection(fb.db, 'matchups')).then(function (snap) {
         var rows = [];
         snap.forEach(function (doc) {
           var m = doc.data() || {};
-          rows.push({ mid: doc.id, season: m.season, week: m.week, status: m.status || 'open',
+          rows.push({ mid: doc.id, season: m.season, week: m.week, title: m.title || '', status: m.status || 'open',
             updatedAt: m.updatedAt || 0, email: m.commishEmail || '' });
         });
         rows.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
@@ -1662,7 +1679,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function freshState() {
     var now = new Date();
     return { v: 3, season: now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1, week: CHAMPIONSHIP_WEEK, seasonChosen: false,
-      pub: '', email: '', sides: [blankSide(0), blankSide(1)], rules: clone(C.DEFAULT_RULES) };
+      pub: '', email: '', title: '', sides: [blankSide(0), blankSide(1)], rules: clone(C.DEFAULT_RULES) };
   }
   function cleanOvw(m) { var o = {}; if (m && typeof m === 'object') Object.keys(m).forEach(function (k) { var v = cleanOv(m[k]); if (/^\d{4}\/\d{1,2}$/.test(k) && Object.keys(v).length) o[k] = v; }); return o; }
   function cleanOv(ov) { var o = {}; if (ov && typeof ov === 'object') Object.keys(ov).forEach(function (k) { if (isFinite(Number(ov[k]))) o[k] = Number(ov[k]); }); return o; }
@@ -1673,6 +1690,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     f.seasonChosen = !!(s.seasonChosen || s.weekChosen);
     f.pub = String(s.pub || '').trim();
     f.email = String(s.email || '').trim();
+    f.title = String(s.title || '').trim().slice(0, 60);
     s.sides.forEach(function (side, i) {
       var out = f.sides[i];
       out.manager = String(side.manager || '');
@@ -1792,7 +1810,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     return JSON.stringify([side.manager || '', side.starters.map(function (x) { var k = slotKey(x); k[0] = ''; return k; }), bench,
       (side.log || []).slice(-40).map(function (e) { return [e.t, e.a, e.b]; })]);
   }
-  function metaKey() { return JSON.stringify([state.season, state.week, state.email || '', canon(state.rules)]); }
+  function metaKey() { return JSON.stringify([state.season, state.week, state.email || '', canon(state.rules), state.title || '']); }
+  /** What a matchup is called: whatever the commissioner typed, or, left empty, "Championship" in the week the final is played. */
+  function describe(title, week) { return String(title || '').trim() || (Number(week) >= CHAMPIONSHIP_WEEK ? 'Championship' : ''); }
   function canWriteSide(i) { return MODE === 'commish' || (MODE === 'team' && i === MY_SIDE); }
   function docName(what) { return what === 'meta' ? 'the week and scoring' : (what ? 'the NFC lineup' : 'the AFC lineup'); }
 
@@ -2507,33 +2527,31 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
         '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
         (syncReady() ? '<button class="btn" id="btnShare" data-act="share">' + (SYNCON ? 'Link and codes' : 'Publish') + '</button>' : '') +
-        navButtons() + logButton() + '</span>';
+        // Starting another matchup is the commissioner's alone, so it lives with his tools.
+        (HOSTED && SYNCON && !PREVIEW ? '<button class="btn btn--ghost" id="btnNew" data-act="new">New matchup</button>' : '') + '</span>';
     }
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
         '<span class="sub">You can move your own players until each game kicks off</span>' +
         '<span class="sp">' +
-        '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
-        navButtons() + logButton() + '</span>';
+        '<button class="btn btn--ghost" data-act="rules">Scoring</button></span>';
     }
     return '<span class="who2">League view</span><span class="sub">' +
       (RELAYME ? 'Relaying scores to the league' : 'Read-only \u2014 log in to change a lineup') + '</span>' +
       '<span class="sp">' +
-      '<button class="btn btn--ghost" data-act="rules">Scoring</button>' + navButtons() + logButton() + '</span>';
+      '<button class="btn btn--ghost" data-act="rules">Scoring</button></span>';
   }
-  /** The way back to the list, and the way to start another matchup, for whoever is looking. */
-  function navButtons() {
-    if (!HOSTED || PREVIEW || !window.FFSYNC.state.on) return '';
-    return '<button class="btn btn--ghost" id="btnHome" data-act="home">All matchups</button>' +
-      (SYNCON ? '<button class="btn btn--ghost" id="btnNew" data-act="new">New matchup</button>' : '');
-  }
-  /** Everyone gets the same link, so everyone gets the same button. Who you are is what you type into it. */
-  function logButton() {
-    if (!syncReady() || PREVIEW) return '';
-    var S = window.FFSYNC.state;
-    return (S.role !== 'view')
-      ? '<button class="btn btn--ghost" id="btnLog" data-act="logout">Log out</button>'
-      : '<button class="btn" id="btnLog" data-act="login">Log in</button>';
+  /** The top band, right-hand end: the way back to the list, and Log in or Log out. On every screen, for everyone. */
+  function drawBand() {
+    var el = $('bandBtns'), out = '';
+    var S = window.FFSYNC ? window.FFSYNC.state : null;
+    if (HOSTED && S && S.on && GATEMSG !== 'One moment…') {
+      if (!GATED) out += '<button class="btn" id="btnHome" data-act="home">All matchups</button>';
+      out += (S.role !== 'view' || S.commish)
+        ? '<button class="btn" id="btnLog" data-act="logout">Log out</button>'
+        : '<button class="btn btn--solid" id="btnLog" data-act="login">Log in</button>';
+    }
+    if (el.innerHTML !== out) el.innerHTML = out;
   }
 
   function fillPeriodPickers() {
@@ -2602,16 +2620,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function drawFront() {
     var S = window.FFSYNC, com = !!(S && S.state.commish), loading = GATEMSG === 'One moment…';
     $('gateMsg').textContent = GATEMSG; $('gateMsg').hidden = !GATEMSG;
-    $('gateBtns').innerHTML = loading || !S || !S.state.on ? '' :
-      '<button class="btn" id="btnNew" data-act="new">New matchup</button>' +
-      (com ? '<button class="btn btn--ghost" id="btnLog" data-act="logout">Log out</button>'
-           : '<button class="btn btn--ghost" id="btnLog" data-act="login">Commissioner log in</button>');
+    $('gateBtns').innerHTML = !loading && S && S.state.on && com ? '<button class="btn" id="btnNew" data-act="new">New matchup</button>' : '';
     var out = '';
     if (!loading && S && S.state.on) {
       var draft = com ? readDraft() : null;
       if (draft && hasContent(draft)) {
         out += '<div class="mrow mrow--draft"><a href="#new"><strong>' + h(versus(draft.sides.map(function (x) { return x.manager; }))) + '</strong>' +
-          '<span>' + h(draft.season) + ' · Week ' + h(draft.week) + ' · not published yet — only you can see this. Continue setting it up</span></a>' +
+          '<span>' + (describe(draft.title, draft.week) ? h(describe(draft.title, draft.week)) + ' \u00b7 ' : '') + h(draft.season) + ' \u00b7 Week ' + h(draft.week) + ' \u00b7 not published yet — only you can see this. Continue setting it up</span></a>' +
           '<button class="btn btn--ghost" data-act="draftDrop">Discard</button></div>';
       }
       if (FRONT.err) out += '<p class="warnbox">The list of matchups could not be loaded: ' + h(FRONT.err) + '</p>';
@@ -2619,7 +2634,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       else if (!FRONT.rows.length) out += '<p class="help">No matchup has been published yet.</p>';
       else FRONT.rows.forEach(function (m) {
         out += '<div class="mrow"><a href="#m=' + h(m.mid) + '" data-mid="' + h(m.mid) + '"><strong>' + h(versus(m.names)) + '</strong>' +
-          '<span>' + h(m.season) + ' · Week ' + h(m.week) + (m.week >= CHAMPIONSHIP_WEEK ? ' · Championship' : '') + '</span></a>' +
+          '<span>' + (describe(m.title, m.week) ? h(describe(m.title, m.week)) + ' \u00b7 ' : '') + h(m.season) + ' \u00b7 Week ' + h(m.week) + '</span></a>' +
           (!com ? '' : FRONT.del === m.mid
             ? '<button class="btn btn--warn" data-act="mdelyes" data-m="' + h(m.mid) + '">Delete for good</button>' +
               '<button class="btn btn--ghost" data-act="mdelno">Keep it</button>'
@@ -2647,6 +2662,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function render() {
     document.body.classList.toggle('gated', GATED);
     $('gate').hidden = !GATED;
+    drawBand();
     if (GATED) { drawFront(); return; }
     // What the bar and the rows are built for: the mode, and anything else the bar's buttons depend on.
     var shape = MODE + '/' + MY_SIDE + '/' + (RELAYME ? 'r' : '') + (SYNCON ? 's' : '') + (PREVIEW ? 'p' : '') +
@@ -2659,7 +2675,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       $('modeTag').textContent = MODE === 'commish' ? (HOSTED && !SYNCON ? 'New matchup' : 'Commissioner') : MODE === 'team' ? 'Finalist' : 'League view';
     }
     fillPeriodPickers();
-    $('wkLabel').innerHTML = (state.week >= CHAMPIONSHIP_WEEK ? 'Championship &middot; ' : '') + h(state.season) + ' Week ' + h(state.week);
+    var desc = describe(state.title, state.week);
+    $('wkLabel').innerHTML = (desc ? '<span id="wkDesc">' + h(desc) + '</span> &middot; ' : '') + h(state.season) + ' Week ' + h(state.week);
 
     // Which row is open: the DOM is the truth, but two can be open for an instant
     // while the accordion catches up, so prefer the one that was just opened.
@@ -3281,7 +3298,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function allCodesText() {
     if (!KEYS) return '';
     var C2 = window.FFSYNC.codes(KEYS), nl = '\n';
-    return 'Graco fantasy championship — ' + state.season + ' week ' + state.week + nl + nl +
+    return 'Graco fantasy ' + (describe(state.title, state.week) || 'matchup') + ' \u2014 ' + state.season + ' week ' + state.week + nl + nl +
       'The link — the same one for everybody' + nl + '  ' + leagueLink() + nl + nl +
       'AFC — ' + sideLabel(0) + '  (send to him only)' + nl + '  code: ' + C2.side0 + nl + nl +
       'NFC — ' + sideLabel(1) + '  (send to him only)' + nl + '  code: ' + C2.side1 + nl + nl +
@@ -3361,7 +3378,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<p class="help">Publishing makes it official: it goes on the list of matchups for everyone to see, and you get a code ' +
       'for each finalist and one for a spare machine. Anything left empty can be filled in afterwards.</p>';
     if (!S.state.commish) return out + '<p class="warnbox">Publishing needs the league database, and this page could not reach it. Reload when you are back online, then log in.</p>';
-    out += '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
+    out += '<p><label class="help" for="inPubTitle">Description \u2014 what this matchup is called at the top of its screen and on the list:</label><br>' +
+      '<input type="text" id="inPubTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="' + h(describe('', state.week) || 'none') + '"></p>' +
+      '<p class="help">' + h(state.season) + ', week ' + h(state.week) + '. Change those in Set up rosters.</p>' +
+      '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
     return out;
   }
 
@@ -3391,7 +3411,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   $('dlgShare').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f'), S = window.FFSYNC;
-    if (f === 'publish') syncPublish();
+    if (f === 'publish') { if ($('inPubTitle')) state.title = $('inPubTitle').value.trim().slice(0, 60); save(); syncPublish(); }
     else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
     else if (f === 'copyLeague') copyInto(t, leagueLink(), 'Copied');
     else if (f === 'copyCodeOne' && KEYS) copyInto(t, S.codes(KEYS)[t.getAttribute('data-k')], 'Copied');
@@ -3453,7 +3473,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<p><input type="text" id="inEmail" placeholder="you@example.com" autocomplete="email" style="width:100%" value="' + h(state.email || '') + '"></p>' +
       '<h3>Which games</h3><div class="inline">' +
       '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
-      '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
+      '<label>Week<select id="inWeek">' + weeks + '</select></label>' +
+      '<label>Description<input type="text" id="inTitle" maxlength="60" style="width:16em" value="' + h(state.title || '') + '" placeholder="' + h(describe('', state.week) || 'none') + '"></label></div>' +
+      '<p class="help">The description is shown at the top of the matchup and on the list of matchups. Leave it empty and week ' + CHAMPIONSHIP_WEEK + ' is called \u201cChampionship\u201d; other weeks get none.</p>' +
       '<p class="help">The championship is week ' + CHAMPIONSHIP_WEEK + ': the Yahoo playoffs finish in week 16 and the two division winners meet the week after.</p>' +
       '<p class="help"><span id="poolNote">' + h(poolText()) + '</span> ' +
       '<button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the player list</button></p>' +
@@ -3472,6 +3494,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var t = e.target;
     if (t.id === 'inSeason') setPeriod(Number(t.value) || state.season, state.week);
     else if (t.id === 'inWeek') setPeriod(state.season, Number(t.value) || state.week);
+    else if (t.id === 'inTitle') { state.title = t.value.trim().slice(0, 60); save(); update(); }
   });
   $('dlgSetup').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
@@ -3675,6 +3698,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         state.season = bag.meta.season || state.season;
         state.week = bag.meta.week || state.week;
         state.email = bag.meta.commishEmail || state.email;
+        state.title = String(bag.meta.title || '');
         if (bag.meta.rules) state.rules = bag.meta.rules;
         state.seasonChosen = true;      // the matchup says which season it is; do not go and guess another
         BASE.meta = metaKey();
