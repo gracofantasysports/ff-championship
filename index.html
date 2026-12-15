@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-build="13439951">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -298,6 +298,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .syncalert span{flex:1}
 .syncalert .btn{flex:none;background:#fff}
 .syncalert--wait{background:#fff6e5;border-left-color:#B07C00;color:#4a3500}
+.build{color:var(--k30);font-size:11px;margin-left:6px;white-space:nowrap}
 
 </style>
 </head>
@@ -894,6 +895,60 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     });
   }
 
+  // ESPN's own numbers for the 32 teams, for asking it for a roster. They have not
+  // changed in decades, and the answer says which team it is, so a wrong number
+  // here cannot put a player on the wrong team - it can only fail to find one.
+  var ESPN_TEAM_IDS = { ATL: 1, BUF: 2, CHI: 3, CIN: 4, CLE: 5, DAL: 6, DEN: 7, DET: 8, GB: 9, TEN: 10, IND: 11, KC: 12, LV: 13,
+    LAR: 14, MIA: 15, MIN: 16, NE: 17, NO: 18, NYG: 19, NYJ: 20, PHI: 21, ARI: 22, PIT: 23, LAC: 24, SF: 25, SEA: 26, TB: 27,
+    WSH: 28, CAR: 29, JAX: 30, BAL: 33, HOU: 34 };
+  var ROSTER_POS = { QB: 'QB', RB: 'RB', HB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', K: 'K', PK: 'K' };
+
+  /** One team's roster as ESPN sends it -> { team, players: [{name, pos, team}] }, offense and kickers only.
+      Written to put up with the shape moving about: groups of athletes or a flat list, and any of the
+      usual name fields. Anything it cannot read is skipped, never guessed. */
+  function parseRoster(json, hint) {
+    var out = { team: teamAbbr(((json || {}).team || {}).abbreviation) || teamAbbr(hint) || '', players: [] };
+    if (!json || !out.team) return out;
+    var seen = {};
+    function take(a) {
+      if (!a || typeof a !== 'object') return;
+      var name = String(a.fullName || a.displayName || [a.firstName, a.lastName].filter(Boolean).join(' ') || '').trim();
+      var po = a.position || {};
+      var pos = ROSTER_POS[String((typeof po === 'string' ? po : (po.abbreviation || '')) || '').toUpperCase()];
+      if (!name || !pos || seen[norm(name) + '|' + pos]) return;
+      seen[norm(name) + '|' + pos] = 1;
+      out.players.push({ name: name, pos: pos, team: out.team });
+    }
+    var list = json.athletes;
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (g) {
+      if (g && Array.isArray(g.items)) g.items.forEach(take); else take(g);
+    });
+    return out;
+  }
+
+  /** The built-in list with newer sources laid over it, oldest first. A later source moves a player to
+      the team it has him on and adds anyone the list has never heard of; nobody is ever dropped. */
+  function mergePlayers(base, layers) {
+    var out = [], byKey = {}, byName = {};
+    function put(p, tier) {
+      var n = norm(p.name); if (!n || !p.pos) return;
+      var hit = byKey[n + '|' + p.pos];
+      // Same name under another position is the same man listed differently, unless two share the name.
+      if (!hit && byName[n] && byName[n].length === 1 && tier !== 0) hit = byName[n][0];
+      if (hit) { if (p.team) hit.team = p.team; return; }
+      var row = { name: p.name, pos: p.pos, team: p.team || '', tier: p.tier === undefined ? tier : (Number(p.tier) || 0), n: n, words: n.split(' ') };
+      out.push(row); byKey[n + '|' + p.pos] = row; (byName[n] = byName[n] || []).push(row);
+    }
+    (base || []).forEach(function (p) { put(p, 0); });
+    (layers || []).forEach(function (layer) { (layer || []).forEach(function (p) { put(p, 1); }); });
+    return out;
+  }
+  /** [{name, pos, team}] -> the "Name|POS|TEAM;..." text the built-in list is kept in, for the browser's cache. */
+  function packPlayers(list) {
+    return (list || []).map(function (p) { return [String(p.name).replace(/[|;]/g, ' '), p.pos, p.team, p.tier === undefined ? 1 : p.tier].join('|'); }).join(';');
+  }
+
   /** Players whose name matches what has been typed so far, in-position first. */
   function suggestPlayers(list, query, allowed, limit) {
     var q = norm(query); if (!q) return [];
@@ -1107,6 +1162,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   root.evalSlot = evalSlot;
   root.allowedPositions = allowedPositions;
   root.parsePlayers = parsePlayers;
+  root.ESPN_TEAM_IDS = ESPN_TEAM_IDS;
+  root.parseRoster = parseRoster;
+  root.mergePlayers = mergePlayers;
+  root.packPlayers = packPlayers;
   root.suggestPlayers = suggestPlayers;
   root.checkPlayer = checkPlayer;
   root.suggestTeams = suggestTeams;
@@ -1552,7 +1611,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   'use strict';
   var C = window.FFCore, EX = window.FFExample;
   var PL = window.FFPlayers || { season: 0, throughWeek: 0, data: '' };
-  var PLAYERS = C.parsePlayers(PL.data); // name, position and team for the suggestions under each Player box
+  var BAKED = C.parsePlayers(PL.data);   // the list built into the page: the fallback when nothing newer can be had
+  var PLAYERS = BAKED;                   // name, position and team: suggestions, checks, and which team a typed name belongs to
+  // Newer sources laid over the built-in list. espn is every team's current roster, kept in this
+  // browser between visits; sleeper is whoever has a projection this week, which costs nothing extra.
+  var POOL = { season: PL.season, espn: null, espnAt: 0, espnTeams: 0, sleeper: null, sleeperKey: '', busy: false, err: '' };
+  var POOLSTORE = 'ffchamp.pool.v1', POOL_MAX_AGE = 12 * 3600000;
+  var BUILD = document.documentElement.getAttribute('data-build') || '';
   var API = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
   var STORE = 'ffchamp.v1';
   // The league's roster in the order Yahoo shows it in a matchup: QB, RB, RB, WR, WR, TE, W/R/T, K, DEF, then six bench spots.
@@ -1979,6 +2044,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
             var idx = C.parseProjections(rows);
             if (!idx.count) throw new Error('the list came back empty');
             feed.proj = { key: key, index: idx, at: Date.now() }; feed.projError = ''; projOk();
+            poolFromProjections();
           })
           .catch(function (e) {
             feed.projError = (e && e.message) ? e.message : String(e);
@@ -2661,12 +2727,23 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     // --- gaps, notes, status
     var warn = $('warn');
     warn.hidden = !gaps.length;
+    var orphans = [];
+    for (var os = 0; os < 2; os++) views[os].forEach(function (v) {
+      if (v.kind !== 'DEF' && v.slot.name && !v.slot.team) orphans.push(v.slot.name + ' (' + (v.s ? 'NFC' : 'AFC') + ')');
+    });
     if (gaps.length && gaps.length <= 4) warn.textContent = 'Lineup incomplete — ' + gaps.join(', ') + (gaps.length > 1 ? ' spots are empty' : ' spot is empty');
     else if (gaps.length) {
       var afc = gaps.filter(function (g) { return g.indexOf('AFC') === 0; }).length, parts = [];
       if (afc) parts.push(afc + ' AFC');
       if (gaps.length - afc) parts.push((gaps.length - afc) + ' NFC');
       warn.textContent = 'Lineup incomplete — ' + parts.join(' and ') + ' starting spots still empty';
+    }
+    // A player with no team scores nothing and looks exactly like a quiet day, so it is said first.
+    if (orphans.length) {
+      warn.hidden = false;
+      warn.textContent = 'No team set for ' + orphans.join(', ') + ' \u2014 ' + (orphans.length > 1 ? 'their' : 'his') +
+        ' stats cannot be found' + (MODE === 'commish' ? ' until you choose the team in Set up rosters.' : '. The commissioner needs to set the team.') +
+        (gaps.length ? ' Also: ' + gaps.length + ' starting spot' + (gaps.length > 1 ? 's are' : ' is') + ' empty.' : '');
     }
     // Anything sync needs to tell the user outranks a lineup gap: it explains why
     // the screen is not what they expected.
@@ -2685,7 +2762,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       status += ' \u00b7 scores from the commissioner, ' + h(age) +
         ((Date.now() - RELAY.asOf) > 10 * 60000 ? ' <strong>(may be out of date)</strong>' : '');
     }
-    $('status').innerHTML = status;
+    $('status').innerHTML = status + (BUILD ? ' <span class="build">build ' + h(BUILD) + '</span>' : '');
     if ($('btnRefresh')) $('btnRefresh').disabled = feed.loading;
 
     renderNotice(typed);
@@ -2716,6 +2793,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function flagFor(v) {
     if (!v.filled) return false;
     if (v.kind === 'DEF') return !!v.slot.name;
+    if (!v.slot.team) return true;
     return !!(listApplies() && checkName(v.slot).problem);
   }
   function collectNotes(v, notes) {
@@ -2725,14 +2803,18 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return;
     }
     var started = v.game.state === 'in' || v.game.state === 'post';
+    if (v.kind !== 'DEF' && !v.slot.team) { notes.push({ t: v.slot.name + ' has no team set, so no stats can be read for him.' }); return; }
     var chk = (v.kind !== 'DEF' && listApplies()) ? checkName(v.slot) : null;
     if (v.kind === 'DEF' && v.slot.name) chk = { problem: '"' + v.slot.name + '" is not an NFL team. Type a team such as Broncos or Denver.' };
     if (chk && chk.problem) notes.push({ t: chk.problem });
     if (v.kind !== 'DEF' && v.ev.live.matchedName && C.norm(v.ev.live.matchedName) !== C.norm(v.slot.name))
       notes.push({ plain: true, t: v.slot.name + ': reading stats for ' + v.ev.live.matchedName + '.' });
     if (started && !teamData(v.slot.team)) notes.push({ t: v.label + ': the ' + v.slot.team + ' game stats did not load.' });
-    else if (v.kind !== 'DEF' && started && !v.ev.live.found)
-      notes.push({ plain: true, t: v.slot.name + ' is not in the ' + v.slot.team + ' box score. That is normal for a player with no stats; otherwise check the spelling and team.' });
+    else if (v.kind !== 'DEF' && started && !v.ev.live.found) {
+      var other = teamsWith(v.slot.name).filter(function (ab) { return ab !== v.slot.team; });
+      if (other.length) notes.push({ t: v.slot.name + ' is not in the ' + v.slot.team + ' box score but is in the ' + other.join(' and ') + ' one. Change his team to ' + other[0] + '.' });
+      else notes.push({ plain: true, t: v.slot.name + ' is not in the ' + v.slot.team + ' box score. That is normal for a player with no stats; otherwise check the spelling and team.' });
+    }
     v.ev.flags.forEach(function (f) { notes.push({ t: v.label + ': ' + f }); });
   }
 
@@ -2793,6 +2875,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (feed.projError && !(feed.proj && feed.proj.relayed) && neededGames().some(function (g) { return g.state === 'pre' || g.state === 'in'; })) {
       notice += '<div class="notice"><p><strong>Projections could not be loaded</strong> (' + h(feed.projError) + '). Scores are not affected; players whose games have not started show 0.00.</p></div>';
     }
+    if (NEWBUILD) {
+      notice += '<div class="notice notice--warn"><p><strong>A newer version of this page has been published.</strong> ' +
+        'This screen is still running the old one. <button class="btn" data-act="newBuild">Load the new version</button></p></div>';
+    }
     if (feed.now && feed.now.season !== state.season) {
       notice += '<div class="notice"><p>This card is set to the ' + h(state.season) + ' season, week ' + h(state.week) + '. <button class="btn btn--ghost" data-act="gonow">Switch to ' + h(feed.now.season) + ', week ' + CHAMPIONSHIP_WEEK + '</button></p></div>';
     }
@@ -2825,7 +2911,138 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }, true);
 
   // ------------------------------------------------------------ player suggestions and checks
-  function listApplies() { return PLAYERS.length > 0 && PL.season === state.season; }
+  function listApplies() { return PLAYERS.length > 0 && POOL.season === state.season; }
+
+  // ---- keeping the player list current -------------------------------------
+  // Which team a typed name belongs to decides which box score his stats are read
+  // from, so a list that stops at the week the page was built is not good enough
+  // for a final played a month later.
+  function seasonNow() {
+    if (feed.now && feed.now.season) return feed.now.season;
+    var d = new Date(); return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+  }
+  function rebuildPool() {
+    var layers = [];
+    if (POOL.sleeper) layers.push(POOL.sleeper);
+    if (POOL.espn) layers.push(POOL.espn);          // last, so ESPN's team wins: its box scores are what get read
+    PLAYERS = layers.length ? C.mergePlayers(BAKED, layers) : BAKED;
+    checkMemo = {};
+  }
+  function loadPoolCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(POOLSTORE) || 'null');
+      if (!c || !c.data || !(c.season >= PL.season)) return;
+      POOL.season = c.season;
+      POOL.espn = C.parsePlayers(c.data); POOL.espnAt = Number(c.at) || 0; POOL.espnTeams = Number(c.teams) || 0;
+      rebuildPool();
+    } catch (e) { /* no cache */ }
+  }
+  /** Ask ESPN for all 32 rosters, a few at a time. Only the commissioner types names, so only his card asks. */
+  function refreshPlayers(force) {
+    if (POOL.busy || MODE !== 'commish' || PREVIEW) return Promise.resolve(false);
+    if (seasonNow() < PL.season) return Promise.resolve(false);                // rosters are today's; never lay them over a newer list
+    if (!force && POOL.espn && POOL.season === seasonNow() && Date.now() - POOL.espnAt < POOL_MAX_AGE) return Promise.resolve(false);
+    POOL.busy = true; POOL.err = ''; poolStatus();
+    var teams = Object.keys(C.ESPN_TEAM_IDS), got = [], ok = 0, firstErr = '';
+    function one() {
+      var ab = teams.shift(); if (!ab) return Promise.resolve();
+      return getJSON(API + 'teams/' + C.ESPN_TEAM_IDS[ab] + '/roster', 15000).then(function (j) {
+        var r = C.parseRoster(j, ab);
+        // A team with a handful of names is a reply that was not a roster.
+        if (r.players.length >= 8) { ok++; got = got.concat(r.players); }
+        else if (!firstErr) firstErr = 'the reply for ' + ab + ' was not a roster';
+      }, function (e) { if (!firstErr) firstErr = (e && e.message) || String(e); }).then(one);
+    }
+    return Promise.all([one(), one(), one(), one()]).then(function () {
+      POOL.busy = false;
+      if (ok < 16) {                              // half the league missing is a failure, not a list
+        POOL.err = firstErr || 'no rosters came back';
+        poolStatus(); return false;
+      }
+      POOL.espn = C.mergePlayers([], [got]); POOL.espnAt = Date.now(); POOL.espnTeams = ok;
+      POOL.err = ok < 32 ? (32 - ok) + ' teams did not answer' : '';
+      POOL.season = seasonNow();
+      try { localStorage.setItem(POOLSTORE, JSON.stringify({ at: POOL.espnAt, season: POOL.season, teams: ok, data: C.packPlayers(POOL.espn) })); } catch (e) { /* storage unavailable */ }
+      rebuildPool(); bindTeamless(); update(); poolStatus();
+      return true;
+    });
+  }
+  /** Projections name every player worth starting this week, with his team. Free, so take it. */
+  function poolFromProjections() {
+    var p = feed.proj;
+    if (!p || p.relayed || !p.index || !p.index.byKey || p.key === POOL.sleeperKey) return;
+    if (p.key.split('/')[0] !== String(POOL.season)) return;
+    var rows = Object.keys(p.index.byKey).map(function (k) { return p.index.byKey[k]; })
+      .filter(function (r) { return r.name && r.team && ['QB', 'RB', 'WR', 'TE', 'K'].indexOf(r.pos) >= 0; })
+      .map(function (r) { return { name: r.name, pos: r.pos, team: r.team }; });
+    if (rows.length < 50) return;
+    POOL.sleeper = rows; POOL.sleeperKey = p.key;
+    rebuildPool(); bindTeamless();
+  }
+  /** A name that was typed before the list knew him: give him his team now that it does. */
+  function bindTeamless() {
+    if (MODE !== 'commish' || PREVIEW || !listApplies()) return;
+    var changed = false;
+    eachSlot(function (s, n, slot) {
+      if (C.kindOf(slot.pos) === 'DEF' || !slot.name || slot.team) return;
+      var t = teamForName(slot.name, slot.pos);
+      if (t) { slot.ref.team = t; changed = true; }
+    });
+    if (changed) { save(); refresh(false); }
+  }
+  /** The one team a name can belong to, or '' when nothing knows him or the sources cannot choose. */
+  function teamForName(name, pos) {
+    // In a box score for this very week: that is the team his stats are under, whatever a roster says today.
+    var inBox = teamsWith(name);
+    if (inBox.length === 1) return inBox[0];
+    if (!listApplies()) return '';
+    var hit = C.checkPlayer(PLAYERS, name, C.allowedPositions(pos), '').exact;
+    // Listed, but at a position this spot does not take: still the same man, and the spot is flagged for it.
+    if (!hit.length) hit = C.checkPlayer(PLAYERS, name, C.allowedPositions(''), '').exact;
+    var teams = hit.map(function (p) { return p.team; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+    return teams.length === 1 ? teams[0] : '';
+  }
+  /** Teams whose loaded box score has this player in it, by exact name. */
+  function teamsWith(name) {
+    var n = C.norm(name), out = [];
+    if (!n) return out;
+    Object.keys(feed.games || {}).forEach(function (id) {
+      var g = feed.games[id];
+      Object.keys((g && g.teams) || {}).forEach(function (ab) {
+        var at = g.teams[ab].athletes || {};
+        if (Object.keys(at).some(function (k) { return C.norm(at[k].name) === n; }) && out.indexOf(ab) < 0) out.push(ab);
+      });
+    });
+    return out;
+  }
+  /** A different name in the box means a different man: he does not inherit the last one's team. */
+  function rebindTeam(ref, slot, oldName) {
+    var nm = ref.name;
+    if (!nm) { var had = !!ref.team; ref.team = ''; return had; }
+    var t = teamForName(nm, slot.pos);
+    if (t) { var moved = t !== ref.team; ref.team = t; return moved; }
+    // Two listed players share the name: the team already chosen stands if it is one of theirs.
+    if (ref.team && listApplies() && C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.pos), '').exact
+      .some(function (p) { return p.team === ref.team; })) return false;
+    // Unknown to every list. A corrected spelling keeps the team it had; a new name starts with none,
+    // which shows as a warning instead of quietly reading the wrong box score.
+    if (ref.team && !C.sameName(oldName, nm)) { ref.team = ''; return true; }
+    return false;
+  }
+  function poolText() {
+    if (POOL.busy) return 'Refreshing the player list from ESPN’s rosters…';
+    var n = PLAYERS.length + ' quarterbacks, backs, receivers, tight ends and kickers';
+    if (POOL.espn) {
+      return 'Player list: ' + n + '. Teams are from ESPN’s current rosters, fetched ' + whenText(POOL.espnAt) +
+        ' (' + POOL.espnTeams + ' of 32 teams)' + (POOL.err ? ' — the last refresh had trouble: ' + POOL.err : '') + '.';
+    }
+    return 'Player list: ' + n + ', from the list built into this page (rosters through week ' + PL.throughWeek + ' of ' + PL.season + ')' +
+      (POOL.sleeper ? ', plus everyone with a projection this week' : '') + '. ' +
+      (POOL.err ? 'ESPN’s current rosters could not be loaded (' + POOL.err + '). ' : '') +
+      'A player who has changed teams since may need his team picked by hand.';
+  }
+  function poolStatus() { var el = $('poolNote'); if (el) el.textContent = poolText(); var b = $('btnPool'); if (b) b.disabled = POOL.busy; }
+
   var checkMemo = {};
   function checkName(slot) {
     var key = slot.pos + '|' + slot.name + '|' + slot.team;
@@ -2895,9 +3112,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       ref.team = p.team; ref.name = '';
       if (slot.bench) ref.pos = 'DEF';
     } else {
+      var wasName = ref.name;
       if (ref.name !== p.name) resetTyped(ref);
       ref.name = p.name;
       if (listApplies() && ref.team !== p.team) { ref.team = p.team; resetTyped(ref); teamChanged = true; }
+      // The list is for another season, so its team may not be his team then. Still, he must not
+      // keep the last man's: look for him in the games already loaded, and otherwise leave it open.
+      else if (!listApplies() && wasName !== p.name && rebindTeam(ref, slot, wasName)) teamChanged = true;
       if (slot.bench && (!ref.pos || C.allowedPositions(ref.pos).indexOf(p.pos) < 0)) ref.pos = p.pos;
     }
     t.value = p.name; closeAc(); save(); update();
@@ -2939,20 +3160,24 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       else if (ab) { if (ab !== ref.team) { resetTyped(ref); filledTeam = true; } ref.team = ab; ref.name = ''; }
       else ref.name = txt; // not a team: keep what was typed and flag it
     } else if (f === 'name') {
-      var nm = t.value.trim(); if (nm !== ref.name) resetTyped(ref); ref.name = nm;
+      var nm = t.value.trim(), oldName = ref.name, renamed = nm !== ref.name;
+      if (renamed) resetTyped(ref); ref.name = nm;
       // An unset bench spot holding a team name becomes a defense.
       if (slot.bench && !ref.pos && nm && C.defenseTeam(nm) && !(listApplies() && C.checkPlayer(PLAYERS, nm, C.allowedPositions(''), '').known)) {
         ref.pos = 'DEF'; ref.team = C.defenseTeam(nm); ref.name = ''; filledTeam = true; nm = '';
       }
       // A name that matches exactly one listed player brings his team (and bench position) with it.
       if (nm && listApplies()) {
-        var hit = C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.pos), '').exact;
+        // A bench spot takes its position from whoever is in it, so a new name is looked up at any position.
+        var hit = C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.bench && renamed ? '' : slot.pos), '').exact;
         if (hit.length === 1) {
           if (C.norm(hit[0].name) === C.norm(nm)) ref.name = hit[0].name; // tidy capitals and punctuation
-          if (!ref.team) { ref.team = hit[0].team; filledTeam = true; }
-          if (slot.bench && !ref.pos) ref.pos = hit[0].pos;
+          if (slot.bench && (renamed || !ref.pos)) ref.pos = hit[0].pos;
         }
       }
+      // Whose team is it now? Typing over a player used to leave the last man's team in place,
+      // so the newcomer was looked for in the wrong box score and scored nothing.
+      if (ref.pos !== 'DEF' && (renamed || (nm && !ref.team)) && rebindTeam(ref, slotOf(s, n), oldName)) filledTeam = true;
     }
     else if (f === 'team') { if (t.value !== ref.team) resetTyped(ref); ref.team = t.value; if (C.kindOf(slot.pos) === 'DEF') ref.name = ''; }
     else if (f === 'pos') { if (t.value !== ref.pos) resetTyped(ref); ref.pos = t.value; if (t.value === 'DEF') ref.name = ''; }
@@ -2994,6 +3219,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       catch (err) { $('seedMsg').textContent = 'That code could not be read (' + (err.message || err) + ').'; }
     }
     else if (act === 'endPreview') endPreview();
+    else if (act === 'newBuild') location.replace(location.pathname + '?v=' + encodeURIComponent(NEWBUILD) + location.hash);
     else if (act === 'setup') openSetup();
     else if (act === 'gonow' && feed.now) setPeriod(feed.now.season, CHAMPIONSHIP_WEEK);
     else if (act === 'clear') {
@@ -3353,7 +3579,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
       '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
       '<p class="help">The championship is week ' + CHAMPIONSHIP_WEEK + ': the Yahoo playoffs finish in week 16 and the two division winners meet the week after.</p>' +
-      (PLAYERS.length ? '<p class="help">Player suggestions use NFL rosters through week ' + h(PL.throughWeek) + ' of ' + h(PL.season) + ' (' + PLAYERS.length + ' quarterbacks, backs, receivers, tight ends and kickers). A player who changed teams after that needs his team picked by hand.</p>' : '') +
+      '<p class="help"><span id="poolNote">' + h(poolText()) + '</span> ' +
+      '<button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the player list</button></p>' +
       '<p class="help">Projections for games not yet played come from Sleeper\u2019s public projected stat lines, scored with this league\u2019s rules. They will not match Yahoo\u2019s projections exactly, and 4th-down stops are not projected.</p>' +
       '<h3>Check it against last season</h3>' +
       '<p class="help">Fills in the 2025 championship so you can compare with your spreadsheet: 76.82 to 118.56. This replaces what is on the card now.</p>' +
@@ -3364,7 +3591,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<p style="margin:8px 0 4px"><textarea id="inSetup" aria-label="Setup from another device" placeholder="Paste a copied setup here"></textarea></p>' +
       '<button class="btn" data-f="loadSetup">Load pasted setup</button>';
   }
-  function openSetup() { $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); drawAlert(); }
+  function openSetup() { refreshPlayers(false); $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); drawAlert(); }
   $('dlgSetup').addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'inSeason') setPeriod(Number(t.value) || state.season, state.week);
@@ -3373,6 +3600,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   $('dlgSetup').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f');
+    if (f === 'poolRefresh') { refreshPlayers(true); return; }
     if (f === 'example') { state.season = EX.season; state.week = EX.week; state.seasonChosen = true; state.sides = tidy({ v: EX.v, sides: clone(EX.sides) }).sides; }
     else if (f === 'blank') { state.sides = [blankSide(0), blankSide(1)]; }
     else if (f === 'copySetup') {
@@ -3672,6 +3900,24 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     });
   }
 
+  // ------------------------------------------------------------ is this the page that is published now?
+  // A phone has no hard reload, and the host lets a browser keep using a copy for a while,
+  // so a fix can be live and still not be what is on someone's screen. Ask the host for the
+  // page afresh now and then and compare its build mark with this one's.
+  var NEWBUILD = '', buildAsked = 0;
+  function checkBuild() {
+    if (!BUILD || !/^https?:$/.test(location.protocol) || NEWBUILD || Date.now() - buildAsked < 10 * 60000) return;
+    buildAsked = Date.now();
+    fetch(location.pathname + '?fresh=' + buildAsked, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (txt) {
+        var m = /<html[^>]*\sdata-build="([0-9a-f]{6,})"/.exec(txt);
+        if (m && m[1] !== BUILD) { NEWBUILD = m[1]; update(); }
+      }).catch(function () { /* offline, or not a page we can re-read */ });
+  }
+  setInterval(checkBuild, 30 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkBuild(); });
+
   // ------------------------------------------------------------ start
   bindEditing(document.body);
   // Escape dismisses the suggestion list. It never closes Setup, where a whole roster
@@ -3684,9 +3930,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     });
   });
   applyMode();
+  loadPoolCache();
   build();
   syncBoot()
     .then(function () { return learnSeason(); })
+    .then(function () { refreshPlayers(false); checkBuild(); })   // in the background: scores do not wait for either
     // A full pull on every load, finished games included: the NFL corrects stats
     // days later. The timers that run afterwards leave finished games alone, so a
     // card left open all weekend is not re-fetching settled box scores.
