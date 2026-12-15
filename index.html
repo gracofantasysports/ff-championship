@@ -291,6 +291,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 /* Something the user needs to act on, as opposed to a plain explanation. */
 .notice--warn{border-left-color:#B07C00;background:#FFF6E5}
 
+/* a save that did not land: on top of everything, dialogs included, until acknowledged */
+.syncalert{position:fixed;z-index:90;left:50%;transform:translateX(-50%);top:10px;width:min(680px,calc(100vw - 20px));
+  display:flex;gap:12px;align-items:flex-start;padding:12px 14px;font-size:14px;line-height:1.35;font-weight:700;
+  background:#fdecea;border-left:5px solid #b3261e;color:#5c1410;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.syncalert span{flex:1}
+.syncalert .btn{flex:none;background:#fff}
+.syncalert--wait{background:#fff6e5;border-left-color:#B07C00;color:#4a3500}
+
 </style>
 </head>
 <body>
@@ -1752,27 +1760,118 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   var MDEL = '';             // the matchup a delete has been armed for
   var RELAYME = false;       // this browser holds the relay key: read-only, but it publishes the scores
   var USURPED = false;       // the commissioner role has moved to another device
-  var ADOPTED = [false, false];  // has the database copy of each side been taken on yet
   var pushTimer = null;
   var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
+  // The league copy of each document, as this card last took it on or last sent
+  // it. A document whose local copy no longer matches has changes that have not
+  // gone up yet: those are the ones to send, and the ones an incoming update
+  // must leave alone. null means "not seen yet" - never send over one of those.
+  var BASE = { meta: null, sides: [null, null] };
+  var LASTBAG = null;                 // the newest { meta, sides, feed } the database has shown us
+  var PUSHSEQ = { meta: 0, 0: 0, 1: 0 };
+  var INFLIGHT = 0, stallTimer = null;
+  var SYNCALERT = null;               // { kind: 'err' | 'wait', text } - the bar that says a save did not land
+  var RELAYERR = '';                  // why the last score relay was refused, if it was
+
+  function canon(o) {
+    if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']';
+    if (o && typeof o === 'object') return '{' + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(o[k]); }).join(',') + '}';
+    return JSON.stringify(o === undefined ? null : o);
+  }
+  function slotKey(x) { return [x.pos || '', x.name || '', x.team || '', canon(cleanOv(x.ov)), canon(cleanOvw(x.ovw))]; }
+  /** One lineup boiled down to what is stored, in a shape that does not depend on how it was built. */
+  function sideKey(i) {
+    var side = state.sides[i];
+    var bench = side.bench.filter(function (x) { return x.name || x.team; }).map(slotKey);
+    return JSON.stringify([side.manager || '', side.starters.map(function (x) { var k = slotKey(x); k[0] = ''; return k; }), bench,
+      (side.log || []).slice(-40).map(function (e) { return [e.t, e.a, e.b]; })]);
+  }
+  function metaKey() { return JSON.stringify([state.season, state.week, state.email || '', canon(state.rules)]); }
+  function canWriteSide(i) { return MODE === 'commish' || (MODE === 'team' && i === MY_SIDE); }
+  function docName(what) { return what === 'meta' ? 'the week and scoring' : (what ? 'the NFC lineup' : 'the AFC lineup'); }
+
   // Lineup changes go up a second or two after the last keystroke, so a flurry of
   // swaps is one write rather than ten.
   function syncPush() {
     if (!SYNCON || PREVIEW) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () {
-      var S = window.FFSYNC;
-      var jobs = [];
-      if (MODE === 'team') jobs.push(S.pushSide(MY_SIDE, state.sides[MY_SIDE]));
-      else if (MODE === 'commish') {
-        jobs.push(S.pushSide(0, state.sides[0]), S.pushSide(1, state.sides[1]), S.pushMeta(state));
-      }
-      Promise.all(jobs).catch(function (e) {
-        SYNCMSG = 'That change could not be saved to the league copy: ' + (e && e.message || e);
-        update();
-      });
-    }, 1200);
+    pushTimer = setTimeout(syncFlush, 1200);
   }
+  /** Send every document that has changed here since the league copy was last taken on. */
+  function syncFlush() {
+    var S = window.FFSYNC;
+    if (!SYNCON || PREVIEW) return;
+    function send(what, key, job) {
+      var seq = ++PUSHSEQ[what];
+      INFLIGHT++; watchStall();
+      job.then(function () {
+        INFLIGHT--; watchStall();
+        // Only the newest send for a document may move its baseline: an older
+        // one answering late would otherwise mark fresh typing as already sent.
+        if (seq === PUSHSEQ[what]) { if (what === 'meta') BASE.meta = key; else BASE.sides[what] = key; }
+      }, function (e) {
+        INFLIGHT--; watchStall();
+        if (seq === PUSHSEQ[what]) pushRefused(what, e);
+      });
+    }
+    [0, 1].forEach(function (i) {
+      if (!canWriteSide(i) || BASE.sides[i] === null) return;
+      var k = sideKey(i);
+      if (k !== BASE.sides[i]) send(i, k, S.pushSide(i, state.sides[i]));
+    });
+    if (MODE === 'commish' && BASE.meta !== null) {
+      var mk = metaKey();
+      if (mk !== BASE.meta) send('meta', mk, S.pushMeta(state));
+    }
+  }
+  /** The database said no. Say so where it will be seen, and go back to what the league has. */
+  function pushRefused(what, e) {
+    var why = String(e && (e.code || e.message) || e);
+    var denied = /permission/i.test(why);
+    var text = 'Not saved. ' + (denied
+      ? 'This browser is not allowed to change ' + docName(what) + ' right now.'
+      : 'The league database refused the change to ' + docName(what) + ' (' + why + ').');
+    text += ' The card has gone back to what the league sees.';
+    if (denied) {
+      text += MODE === 'commish'
+        ? ' Reload this page to take the commissioner role back, then make the change again.'
+        : ' Open your own link again, or ask the commissioner for a fresh one.';
+    }
+    SYNCALERT = { kind: 'err', text: text };
+    if (what === 'meta') BASE.meta = null; else BASE.sides[what] = null;   // drop the unsent copy
+    if (LASTBAG) adopt(LASTBAG); else update();
+  }
+  /** A save that has not been answered after a while is worth mentioning: the usual cause is no connection. */
+  function watchStall() {
+    clearTimeout(stallTimer);
+    if (!INFLIGHT) {
+      if (SYNCALERT && SYNCALERT.kind === 'wait') { SYNCALERT = null; drawAlert(); }
+      return;
+    }
+    stallTimer = setTimeout(function () {
+      if (!INFLIGHT || (SYNCALERT && SYNCALERT.kind === 'err')) return;
+      SYNCALERT = { kind: 'wait', text: 'Your last change has not reached the league yet — the database is not answering. ' +
+        'Keep this page open; it will go up when the connection returns.' };
+      drawAlert();
+    }, 8000);
+  }
+  /** The alert bar sits on top of whatever is open, a dialog included, so it cannot be missed mid-edit. */
+  function drawAlert() {
+    var el = $('syncAlert');
+    if (!SYNCALERT) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'syncAlert'; el.setAttribute('role', 'alert');
+      el.addEventListener('click', function (e) { if (e.target.closest('button')) { SYNCALERT = null; drawAlert(); } });
+    }
+    el.className = 'syncalert syncalert--' + SYNCALERT.kind;
+    var want = '<span>' + h(SYNCALERT.text) + '</span><button class="btn btn--ghost" aria-label="Dismiss">OK</button>';
+    if (el.innerHTML !== want) el.innerHTML = want;
+    var open = document.querySelectorAll('dialog[open]');
+    var host = open.length ? open[open.length - 1] : document.body;
+    if (el.parentNode !== host) host.appendChild(el);
+  }
+  // A dialog opening or closing changes what is on top; the bar follows it.
+  document.addEventListener('close', function () { setTimeout(drawAlert, 0); }, true);
   function save() {
     syncPush();
     try {
@@ -2398,6 +2497,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (!PREVIEW) return;
     state = tidy(PREVIEW.snapshot);     // throw away anything poked at while previewing
     PREVIEW = null; MODE = 'commish'; MY_SIDE = 0; builtMode = '';
+    if (LASTBAG) adopt(LASTBAG);          // whatever changed in the league while previewing
     render();
   }
 
@@ -2590,6 +2690,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
     renderNotice(typed);
     syncSetup();
+    drawAlert();
   }
 
   /** Keep the open Setup dialog in step with what typing a name worked out. */
@@ -2651,6 +2752,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       notice += '<div class="notice notice--warn"><p><strong>The commissioner role has moved to another device.</strong> ' +
         'You opened your commissioner link somewhere else \u2014 a phone, another computer \u2014 and that browser holds it now. ' +
         'Changes made here will be refused. Reload this page to take the role back; whichever device you load last is the one that has it.</p></div>';
+    }
+    if (RELAYERR && SYNCON && (MODE === 'commish' || RELAYME) && !USURPED) {
+      notice += '<div class="notice notice--warn"><p><strong>Scores from this screen are not reaching the league.</strong> ' +
+        (/permission/i.test(RELAYERR) ? 'This browser is no longer allowed to publish them. ' + (RELAYME
+          ? 'The matchup was probably published again: open the new spare-machine link here.'
+          : 'Reload this page to take the commissioner role back.')
+          : 'The league database refused them (' + h(RELAYERR) + ').') + '</p></div>';
     }
     if (RELAYME) {
       notice += '<div class="notice"><p><strong>This screen is relaying scores to the league.</strong> ' +
@@ -3113,6 +3221,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     $('shareTitle').textContent = MODE === 'team' ? 'Send my lineup' : 'Share';
     $('shareBody').innerHTML = shareHTML();
     if (!$('dlgShare').open) $('dlgShare').showModal();
+    drawAlert();
   }
   function copyInto(btn, text, done) {
     var fallback = function () { var t = $('outCode') || $('inCode'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy it from the box'; };
@@ -3255,7 +3364,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<p style="margin:8px 0 4px"><textarea id="inSetup" aria-label="Setup from another device" placeholder="Paste a copied setup here"></textarea></p>' +
       '<button class="btn" data-f="loadSetup">Load pasted setup</button>';
   }
-  function openSetup() { $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); }
+  function openSetup() { $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); drawAlert(); }
   $('dlgSetup').addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'inSeason') setPeriod(Number(t.value) || state.season, state.week);
@@ -3335,6 +3444,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var reset = document.querySelector('#dlgRules [data-f="resetRules"]');
     if (reset) reset.hidden = MODE !== 'commish';
     if (!$('dlgRules').open) $('dlgRules').showModal();
+    drawAlert();
   }
   $('dlgRules').addEventListener('change', function (e) {
     if (MODE !== 'commish') return;
@@ -3387,7 +3497,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   window.__ffRelayPayload = function () { return relayPayload(); };
   function relayPublish() {
     var p = relayPayload();
-    window.FFSYNC.pushFeed({ games: p.games, stats: { sb: p.sb, proj: p.proj } }).catch(function () { /* not fatal */ });
+    window.FFSYNC.pushFeed({ games: p.games, stats: { sb: p.sb, proj: p.proj } }).then(function () {
+      if (RELAYERR) { RELAYERR = ''; update(); }
+    }, function (e) {
+      // Not fatal to this card, but the league is no longer getting scores from it, and
+      // the person looking at this screen is the only one who can do anything about that.
+      var why = String(e && (e.code || e.message) || e);
+      if (why !== RELAYERR) { RELAYERR = why; update(); }
+    });
   }
   function relayAdopt() {
     if (!RELAY) return;
@@ -3437,43 +3554,52 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   function syncWatch(mid) {
-    return window.FFSYNC.watch(mid, function (bag) {
-      var wasKey = state.season + '/' + state.week;
-      if (bag.meta) {
+    return window.FFSYNC.watch(mid, function (bag) { LASTBAG = bag; adopt(bag); });
+  }
+  /** Take on what the database holds - except for a document with changes here that have not gone up yet.
+      Any of the four documents changing calls this with all four, so a score relay landing must not be
+      allowed to put a lineup back the way it was a second ago. */
+  function adopt(bag) {
+    RELAY = bag.feed || null;
+    // A preview is a sandbox on a snapshot. Leave it alone; the card catches up when the preview ends.
+    if (PREVIEW) return;
+    var wasKey = state.season + '/' + state.week;
+    if (bag.meta) {
+      if (MODE !== 'commish' || BASE.meta === null || metaKey() === BASE.meta) {
         state.season = bag.meta.season || state.season;
         state.week = bag.meta.week || state.week;
         state.email = bag.meta.commishEmail || state.email;
         if (bag.meta.rules) state.rules = bag.meta.rules;
-        // Opening the commissioner link on another device moves the role to it.
-        // This browser would still look like the commissioner while every save
-        // was quietly refused, so say so the moment it happens.
-        if (MODE === 'commish' && bag.meta.ownerUid && bag.meta.ownerUid !== window.FFSYNC.state.uid) {
-          USURPED = true;
-        }
+        state.seasonChosen = true;      // the matchup says which season it is; do not go and guess another
+        BASE.meta = metaKey();
       }
-      [0, 1].forEach(function (i) {
-        if (MODE === 'commish') { applySide(i, bag.sides[i]); ADOPTED[i] = true; return; }
-        // A finalist must take on his own lineup the first time he sees it — he
-        // arrives with an empty card. After that the database must not overwrite
-        // what he is in the middle of changing.
-        if (MODE === 'team' && i === MY_SIDE && ADOPTED[i]) return;
-        applySide(i, bag.sides[i]);
-        if (bag.sides[i]) ADOPTED[i] = true;
-      });
-      RELAY = bag.feed || null;
-      if (RELAY && MODE !== 'commish') {
-        if (!feed.sb || (feed.errors || []).length) relayAdopt();
-        else relayAdoptProj();
+      // Opening the commissioner link on another device moves the role to it.
+      // This browser would still look like the commissioner while every save
+      // was refused, so say so the moment it happens.
+      if (MODE === 'commish' && bag.meta.ownerUid && bag.meta.ownerUid !== window.FFSYNC.state.uid) {
+        USURPED = true;
       }
-      tidy2(); update();
-      // The card boots on its own default week and fetches that straight away.
-      // When the database then says the matchup is a different week, everything
-      // on screen is stats for the wrong week until the next scheduled pass
-      // happens along. Go and get the right ones now.
-      if (state.season + '/' + state.week !== wasKey) refresh(true);
+    }
+    [0, 1].forEach(function (i) {
+      if (!bag.sides[i]) return;
+      // Unsent changes to a lineup this browser may edit stay put; the send that
+      // is already on its way will make the two agree.
+      if (canWriteSide(i) && BASE.sides[i] !== null && sideKey(i) !== BASE.sides[i]) return;
+      applySide(i, bag.sides[i]);
+      compactBench(state.sides[i]);
+      BASE.sides[i] = sideKey(i);
     });
+    if (RELAY && MODE !== 'commish') {
+      if (!feed.sb || (feed.errors || []).length) relayAdopt();
+      else relayAdoptProj();
+    }
+    update();
+    // The card boots on its own default week and fetches that straight away.
+    // When the database then says the matchup is a different week, everything
+    // on screen is stats for the wrong week until the next scheduled pass
+    // happens along. Go and get the right ones now.
+    if (state.season + '/' + state.week !== wasKey) refresh(true);
   }
-  function tidy2() { compactBench(state.sides[0]); compactBench(state.sides[1]); }
 
   // Join by link (#m=...) or by a typed code. Both spend the same key.
   function syncJoin(h) {
@@ -3489,6 +3615,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       MY_SIDE = r.side >= 0 ? r.side : 0;
       SYNCON = true;
       if (S.state.err) SYNCMSG = S.state.err;
+      BASE = { meta: null, sides: [null, null] }; LASTBAG = null;   // nothing of this matchup has been seen yet
       syncWatch(h.mid);
       applyMode(); update();
       return true;
@@ -3529,6 +3656,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       return S.create(state, S.setupKey());
     }).then(function (made) {
       SYNCON = true;
+      BASE = { meta: metaKey(), sides: [sideKey(0), sideKey(1)] };   // exactly what was just written
       SYNCLINKS = {
         links: S.links(location.href, made.mid, made.keys),
         codes: S.joinCodes(made.mid, made.keys)
