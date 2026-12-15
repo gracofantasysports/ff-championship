@@ -3,28 +3,42 @@ rules_version = '2';
 // Fantasy championship calculator — Firestore security rules.
 //
 // Data shape
-//   /matchups/{mid}                 season, week, status, ownerUid, scoring rules
-//   /matchups/{mid}/sides/{0|1}     one finalist's lineup
-//   /matchups/{mid}/feed/live       scores relayed by the commissioner's browser
-//   /matchups/{mid}/private/keys    the secret keys. No client may read this.
-//   /matchups/{mid}/claims/{who}    who holds each side. No client may read this.
+//   /config/gate                       { key }  the commissioner password. Set by hand in the
+//                                      Firebase console. No client may read or write it.
+//   /commish/{uid}                     a browser that has logged in as commissioner
+//   /matchups/{mid}                    season, week, status, scoring rules
+//   /matchups/{mid}/sides/{0|1}        one finalist's lineup
+//   /matchups/{mid}/feed/live          scores relayed to the league
+//   /matchups/{mid}/private/keys       { k_0, k_1, k_relay }  the finalists' codes and the
+//                                      spare machine's. Only the commissioner may read them.
+//   /matchups/{mid}/sessions/{uid}     a browser that has logged in with one of those codes
 //
 // Identity
-//   Everyone signs in anonymously, so every browser has a uid. Nobody types a password.
+//   Every browser signs in anonymously, so every browser has a uid. That uid is nobody in
+//   particular. What a browser may do depends only on what it has proved it knows.
 //
-//   The browser that creates the matchup records itself as ownerUid — the commissioner.
-//   Each finalist's link carries a secret key. Spending that key once writes a claim
-//   binding his uid to his side; from then on only that browser may edit that side.
+//   Logging in writes a session document under the browser's own uid, carrying the code
+//   that was typed. The write is allowed only if the code matches the secret, which sits
+//   where no client can read it — get() inside these rules is not subject to them, so the
+//   rules can check a secret that nobody else can see.
 //
-//   The key is never stored anywhere a client can read. It is written into /claims,
-//   which is closed to every client — but get() inside these rules is not subject to
-//   them, so the rules can check it while nobody else can see it.
+//   Every later write checks the session's code against the secret again. So:
+//     - any number of browsers can be logged in with the same code at once;
+//     - changing the password in the console, or a matchup's code, logs everyone
+//       out who used the old one, at their very next write;
+//     - there is nothing to hand from one browser to another, and nothing to lose.
 //
-// What this actually guarantees
-//   A finalist cannot touch his opponent's lineup, the week, the scoring rules, the
-//   relayed scores, or who owns the matchup — not by using the app, and not by
-//   calling Firestore directly from a console. That is enforced here, on Google's
+// What this guarantees
+//   Someone who has not logged in can read every matchup and change nothing. A finalist's code lets
+//   him change the players in his own lineup and nothing else: not his opponent's, not his
+//   own name, not the week, the scoring, the relayed scores or the codes. The spare
+//   machine's code publishes scores and nothing else. That is enforced here, on Google's
 //   side, not in the page.
+//
+// What it cannot do
+//   Rules cannot count attempts, so they cannot slow down guessing. The codes are ten
+//   random characters; the commissioner password must be long enough to be unguessable
+//   too. A short one is refused outright (see minLen).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -33,121 +47,142 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid != null;
     }
 
+    // Shorter than this and a secret is not accepted at all, whatever the console says.
+    // It also means an empty or missing secret can never match an empty guess.
+    function longEnough(code) {
+      return code is string && code.size() >= 8;
+    }
+
+    function gateKey() {
+      return get(/databases/$(database)/documents/config/gate).data.key;
+    }
+
+    // Logged in as commissioner, with the password as it stands right now.
+    function isCommish() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/commish/$(request.auth.uid))
+        && longEnough(get(/databases/$(database)/documents/commish/$(request.auth.uid)).data.code)
+        && get(/databases/$(database)/documents/commish/$(request.auth.uid)).data.code == gateKey();
+    }
+
     function matchup(mid) {
       return get(/databases/$(database)/documents/matchups/$(mid)).data;
     }
 
-    // Reading a document that may not exist throws, which denies the request.
-    // Check first and fall back to a uid nobody has.
-    function claimedUid(mid, who) {
-      return exists(/databases/$(database)/documents/matchups/$(mid)/claims/$(who))
-        ? get(/databases/$(database)/documents/matchups/$(mid)/claims/$(who)).data.uid
-        : '-';
+    function keyFor(mid, role) {
+      return get(/databases/$(database)/documents/matchups/$(mid)/private/keys).data['k_' + role];
     }
 
-    function keyFor(mid, who) {
-      return get(/databases/$(database)/documents/matchups/$(mid)/private/keys).data['k_' + who];
-    }
-
-    // The commissioner is the recorded owner, or whoever has since spent the
-    // owner key to take the role over from a new browser.
-    function isOwner(mid) {
+    // Logged in to this matchup in the given role ('0', '1' or 'relay'), with that
+    // role's code as it stands right now.
+    function hasRole(mid, role) {
       return signedIn()
-        && (request.auth.uid == matchup(mid).ownerUid || claimedUid(mid, 'owner') == request.auth.uid);
+        && exists(/databases/$(database)/documents/matchups/$(mid)/sessions/$(request.auth.uid))
+        && get(/databases/$(database)/documents/matchups/$(mid)/sessions/$(request.auth.uid)).data.role == role
+        && longEnough(get(/databases/$(database)/documents/matchups/$(mid)/sessions/$(request.auth.uid)).data.code)
+        && get(/databases/$(database)/documents/matchups/$(mid)/sessions/$(request.auth.uid)).data.code == keyFor(mid, role);
     }
 
     function matchupOpen(mid) {
       return matchup(mid).status == 'open';
     }
 
-    // The only fields a lineup document may contain. Anything else is refused, so a
-    // finalist cannot smuggle in an ownerUid, a scoring override, or a stray field.
+    // The only fields a lineup document may contain when a finalist writes it. Anything
+    // else is refused, so he cannot smuggle in a stray field. (claimedBy and claimedAt
+    // are left over on lineups written before the password login; they are harmless.)
     function sideFieldsOk() {
       return request.resource.data.keys().hasOnly(
-        ['manager', 'starters', 'bench', 'log', 'claimedBy', 'claimedAt', 'updatedAt']
+        ['manager', 'starters', 'bench', 'log', 'updatedBy', 'updatedAt', 'claimedBy', 'claimedAt']
       );
     }
 
     // What a finalist may change about his own side: the players, and nothing else.
-    // He cannot rename himself, release his claim, or pass it to another browser.
-    function finalistEditOk(mid, side) {
+    function finalistEditOk() {
       return sideFieldsOk()
         && request.resource.data.manager == resource.data.manager
-        && request.resource.data.claimedBy == request.auth.uid;
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    // The commissioner password. One document, made by hand in the Firebase console,
+    // with a field called key. Change it there and every commissioner browser is logged
+    // out. Nothing can be published until it exists, which is deliberate: the site is
+    // public, so the default has to be closed.
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
+    // A commissioner session. A browser may write one only under its own uid and only
+    // with the right password; it may read and delete its own, which is how the page
+    // knows it is logged in and how it logs out.
+    match /commish/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code', 'at'])
+        && longEnough(request.resource.data.code)
+        && request.resource.data.code == gateKey();
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     match /matchups/{mid} {
-      // Anyone with the link reads the matchup. Lineups are not secret from the
-      // league — they are only protected from being changed.
-      allow get: if true;
-      // But the collection cannot be listed, so nobody can go fishing for other
-      // people's matchups.
-      allow list: if false;
-
-      // The first writer becomes the owner and must name themselves as such.
-      allow create: if signedIn()
-        && request.resource.data.ownerUid == request.auth.uid;
-
-      // Only the commissioner changes the week, the scoring, or the status. He can
-      // hand ownership to a browser that has spent the owner key, and to no other.
-      allow update: if isOwner(mid)
-        && (request.resource.data.ownerUid == resource.data.ownerUid
-            || request.resource.data.ownerUid == claimedUid(mid, 'owner'));
-
-      allow delete: if isOwner(mid);
+      // Anyone can read a matchup, and anyone can see which matchups there are: the
+      // front of the site is a list of them. Nothing here is secret from the league —
+      // lineups are only protected from being changed.
+      allow get, list: if true;
+      allow create, update, delete: if isCommish();
 
       match /sides/{side} {
         allow get: if true;
         allow list: if true;
-
-        // The commissioner lays both lineups down when he sets the matchup up.
-        allow create: if isOwner(mid);
-
-        allow update: if
-          isOwner(mid)
-          || (signedIn()
-              && claimedUid(mid, side) == request.auth.uid
-              && matchupOpen(mid)
-              && finalistEditOk(mid, side));
-
-        allow delete: if isOwner(mid);
+        allow create, delete: if isCommish();
+        allow update: if isCommish()
+          || (hasRole(mid, side) && matchupOpen(mid) && finalistEditOk());
       }
 
       match /feed/{docId} {
-        // Everyone reads the relayed scores. Only the commissioner publishes them.
+        // Everyone reads the relayed scores.
         allow get: if true;
         allow list: if true;
-        allow write: if isOwner(mid);
-      }
-
-      match /claims/{who} {
-        // Closed to every client. Spending the matching key writes the claim;
-        // the rules read the key, nobody else can.
-        allow read: if false;
-
-        allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.key == keyFor(mid, who);
-
-        // Re-spending the key moves the claim to a new browser — how the
-        // commissioner recovers after clearing his browser, and how a finalist
-        // switches from his laptop to his phone.
-        allow update: if signedIn()
-          && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.key == keyFor(mid, who);
-
-        // The commissioner can clear a claim if the wrong person opened a link.
-        allow delete: if isOwner(mid);
+        // The commissioner publishes them, and so may a machine logged in with the
+        // spare-machine code — a PC left open on a different network, so the league
+        // still gets scores when the commissioner's own browser is shut or blocked.
+        // That code buys nothing else.
+        allow write: if isCommish() || hasRole(mid, 'relay');
       }
 
       match /private/{docId} {
-        // The keys themselves. Written once at setup, never readable again.
-        allow read: if false;
-        allow create: if signedIn() && request.auth.uid == matchup(mid).ownerUid;
-        allow update, delete: if false;
+        // The codes. The commissioner can read them back at any time, and can replace
+        // one if it has got out. Nobody else can see them.
+        allow read, write: if isCommish();
       }
+
+      match /sessions/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        // Listing is for deleting a matchup: Firestore has no "delete everything
+        // under this" from a browser, so the sessions have to be found first.
+        allow list: if isCommish();
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['role', 'code', 'at'])
+          && request.resource.data.role in ['0', '1', 'relay']
+          && longEnough(request.resource.data.code)
+          && request.resource.data.code == keyFor(mid, request.resource.data.role);
+        allow delete: if (signedIn() && request.auth.uid == uid) || isCommish();
+      }
+
+      // Left over from the links-and-keys scheme. Closed, except that the
+      // commissioner can clear them away when he deletes an old matchup.
+      match /claims/{who} {
+        allow read, create, update: if false;
+        allow delete: if isCommish();
+      }
+    }
+
+    // Also left over: one-shot proofs of the old setup passphrase.
+    match /tickets/{mid} {
+      allow read, create, update: if false;
+      allow delete: if isCommish();
     }
   }
 }
