@@ -1,11 +1,10 @@
 <!doctype html>
-<html lang="en" data-build="df3cd8ae">
+<html lang="en" data-build="a898c5c2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0033ab">
 <title>Championship Score Card</title>
-<!--SEED-->
 <style>
 @font-face{font-family:'GracoCond';src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{--blue:#0033ab;--lblue:#00a7d0;--green:#76bd23;--k50:#7f7f7f;--k30:#bfbfbf;--afc:#00a7d0;--nfc:#0033ab;--amber:#b07c00}
@@ -295,6 +294,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .syncalert .btn{flex:none;background:#fff}
 .syncalert--wait{background:#fff6e5;border-left-color:#B07C00;color:#4a3500}
 .build{color:var(--k30);font-size:11px;margin-left:6px;white-space:nowrap}
+.login input[type=password],.login input[type=text]{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--k30);font-family:inherit}
+.login code{white-space:nowrap}
 
 </style>
 </head>
@@ -1222,12 +1223,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var S = {
-    on: false,          // sync is live
+    on: false,          // signed in to Firebase (anonymously: this says nothing about who is at the keyboard)
     mid: '',            // matchup id
-    role: 'view',       // 'commish' | 'team' | 'view'
+    role: 'view',       // 'commish' | 'team' | 'relay' | 'view' - what this browser has logged in as
     side: -1,           // which side this browser may edit, if any
+    commish: false,     // logged in with the commissioner password
     uid: '',
     err: '',
+    note: '',           // something the person should be told, e.g. that a login has stopped working
     fb: null            // { app, db, auth, fns… }
   };
 
@@ -1241,17 +1244,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   // ---- loading the SDK -----------------------------------------------------
-
-  // Firestore has no "delete a document and everything under it" from a browser,
-  // so every path a matchup owns is named here. Miss one and a deleted matchup
-  // leaves a readable lineup behind.
-  var OWNED = function (mid) {
-    return ['matchups/' + mid + '/sides/0', 'matchups/' + mid + '/sides/1',
-      'matchups/' + mid + '/feed/live',
-      'matchups/' + mid + '/claims/0', 'matchups/' + mid + '/claims/1',
-      'matchups/' + mid + '/claims/owner', 'matchups/' + mid + '/claims/relay',
-      'matchups/' + mid + '/private/keys'];
-  };
 
   function load() {
     // A test harness can stand in for Firestore by setting window.FFTESTDB.
@@ -1280,34 +1272,46 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function mDoc(fb, mid) { return P(fb, ['matchups', mid]); }
   function sDoc(fb, mid, i) { return P(fb, ['matchups', mid, 'sides', String(i)]); }
   function fDoc(fb, mid) { return P(fb, ['matchups', mid, 'feed', 'live']); }
-  function cDoc(fb, mid, who) { return P(fb, ['matchups', mid, 'claims', String(who)]); }
   function kDoc(fb, mid) { return P(fb, ['matchups', mid, 'private', 'keys']); }
-  function tDoc(fb, mid) { return P(fb, ['tickets', mid]); }
+  function xDoc(fb, mid, uid) { return P(fb, ['matchups', mid, 'sessions', uid]); }   // a finalist's or spare machine's login
+  function qDoc(fb, uid) { return P(fb, ['commish', uid]); }                           // a commissioner's login
 
-  // A device that has opened a finalist link keeps the key, so coming back to the
-  // same matchup re-claims silently. Keys are re-spendable by design: whichever
-  // device the finalist last opened is the one that can write.
-  // One slot per side, not per matchup: a browser that has opened both finalist
-  // links for the same matchup must remember both, or returning to the first
-  // one without its key would come back read-only.
-  function claimStore(mid) {
+  // The links-and-keys scheme left secrets in this browser's storage. They open
+  // nothing now; clear them out so they are not lying around.
+  function sweepOldSecrets() {
     try {
-      var r = JSON.parse(localStorage.getItem('ffchamp.claim.' + mid) || 'null');
-      if (!r) return {};
-      if (r.key && r.who !== undefined) { var o = {}; o[r.who] = r.key; return o; }   // the older single-slot shape
-      return r;
-    } catch (e) { return {}; }
+      var gone = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k === 'ffchamp.setupkey' || (k && k.indexOf('ffchamp.claim.') === 0)) gone.push(k);
+      }
+      gone.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) { /* storage unavailable */ }
   }
-  function rememberClaim(mid, who, key) {
-    try {
-      var all = claimStore(mid);
-      all[who] = key;
-      localStorage.setItem('ffchamp.claim.' + mid, JSON.stringify(all));
-    } catch (e) {}
+
+  var LABELS = { '0': 'AFC', '1': 'NFC', 'relay': 'RLY' };
+
+  /* Is a login this browser wrote earlier still good? The rules only accept a
+     session whose code matches the secret as it stands now, so writing it again
+     is the test. A session that fails is removed: it would only mislead. */
+  function stillGood(ref) {
+    var fb = S.fb;
+    return fb.fs.getDoc(ref).then(function (snap) {
+      if (!snap.exists()) return null;
+      var d = snap.data() || {}, again = { code: String(d.code || ''), at: Date.now() };
+      if (d.role !== undefined) again.role = d.role;
+      return fb.fs.setDoc(ref, again).then(function () { return d; }, function () {
+        S.note = 'This browser was logged in, but that code or password no longer works. Log in again to make changes.';
+        return fb.fs.deleteDoc(ref).then(function () { return null; }, function () { return null; });
+      });
+    }, function () { return null; });
   }
-  function recallClaim(mid, who) {
-    var k = claimStore(mid)[who];
-    return k ? { who: who, key: k } : null;
+  function settle(sess) {
+    if (S.commish) { S.role = 'commish'; S.side = -1; }
+    else if (sess && sess.role === 'relay') { S.role = 'relay'; S.side = -1; }
+    else if (sess && (sess.role === '0' || sess.role === '1')) { S.role = 'team'; S.side = Number(sess.role); }
+    else { S.role = 'view'; S.side = -1; }
+    return { role: S.role, side: S.side };
   }
 
   // ---- public API ----------------------------------------------------------
@@ -1324,6 +1328,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     start: function () {
       if (!API.configured()) return Promise.resolve(false);
       if (S.fb) return Promise.resolve(true);
+      sweepOldSecrets();
       return load().then(function (fb) {
         S.fb = fb;
         return fb.au.signInAnonymously(fb.auth);
@@ -1338,116 +1343,98 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       });
     },
 
-    /* Commissioner: create a matchup from the card's current state.
-       Returns the three secret keys — these are shown once and never again. */
-    /* The passphrase is remembered in this browser so it is typed once, not weekly. */
-    setupKey: function (v) {
-      try {
-        if (v !== undefined) localStorage.setItem('ffchamp.setupkey', String(v || ''));
-        return localStorage.getItem('ffchamp.setupkey') || '';
-      } catch (e) { return S.key || ''; }
+    /* What has this browser logged in as? Works with no matchup open too, which is
+       how the commissioner's own page knows it may publish. */
+    session: function (mid) {
+      var fb = S.fb;
+      S.note = '';
+      return stillGood(qDoc(fb, S.uid)).then(function (c) {
+        S.commish = !!c;
+        return mid ? stillGood(xDoc(fb, mid, S.uid)) : null;
+      }).then(settle);
     },
 
-    create: function (state, setupKey) {
-      var fb = S.fb, mid = rand(MID_LEN);
-      var keys = { k_0: rand(KEY_LEN), k_1: rand(KEY_LEN), k_owner: rand(KEY_LEN), k_relay: rand(KEY_LEN) };
-      var meta = {
-        season: state.season, week: state.week, status: 'open',
-        ownerUid: S.uid, commishEmail: state.email || '',
-        rules: state.rules, updatedAt: Date.now()
-      };
-      // A ticket first: proof we knew the passphrase. Without it the rules refuse
-      // to let this browser create anything.
-      return fb.fs.setDoc(tDoc(fb, mid), { uid: S.uid, key: String(setupKey || ''), at: Date.now() })
-        .catch(function () {
-          throw new Error('that setup passphrase was refused. Check it against the one in config/gate, ' +
-            'or create that document if you have not yet.');
-        })
-        .then(function () { return fb.fs.setDoc(mDoc(fb, mid), meta); })
-        .then(function () { return fb.fs.setDoc(kDoc(fb, mid), keys); })
-        .then(function () { return fb.fs.setDoc(cDoc(fb, mid, 'owner'), { uid: S.uid, key: keys.k_owner, at: Date.now() }); })
-        .then(function () {
-          return Promise.all([0, 1].map(function (i) {
-            return fb.fs.setDoc(sDoc(fb, mid, i), sidePayload(state.sides[i]));
-          }));
-        })
-        .then(function () {
-          S.mid = mid; S.role = 'commish';
-          // The machine that published it keeps its own owner key, so if the role
-          // later moves to another device, reloading here takes it straight back.
-          rememberClaim(mid, 'owner', keys.k_owner);
-          return { mid: mid, keys: keys };
-        });
-    },
-
-    /* Anyone: open a matchup. A key, if present, is spent to claim a side or
-       to take the commissioner's role back on a new browser. */
-    open: function (mid, who, key) {
+    /* Anyone: open a matchup. The address says which matchup and nothing else;
+       what this browser may do there comes from what it has logged in as. */
+    open: function (mid) {
       var fb = S.fb;
       S.mid = mid;
       return fb.fs.getDoc(mDoc(fb, mid)).then(function (snap) {
         if (!snap.exists()) throw new Error('there is no matchup at that address');
         var meta = snap.data();
-        var owner = meta.ownerUid === S.uid;
-
-        // The commissioner opening a finalist link on his own browser. Spending the
-        // key here would quietly take that side away from the finalist, so don't:
-        // show him the commissioner view and say why.
-        if (owner && who !== 'owner' && who !== 'relay' && who !== '') {
-          S.role = 'commish'; S.side = -1;
-          S.err = 'That is ' + (who === '0' ? 'the AFC' : 'the NFC') + ' finalist\u2019s link, but this browser is ' +
-            'the commissioner, so you are seeing the commissioner view. To see what the finalist sees, open the link ' +
-            'in a private window \u2014 or use the Preview dropdown.';
-          return { role: 'commish', side: -1, meta: meta };
-        }
-
-        if (!key) {
-          // No key in the link. A link that still names a side is a return visit:
-          // spend the key this device kept, so a finalist coming back to a tab he
-          // already used is editable again without hunting out the original email.
-          //
-          // A link naming no side is the league's read-only link, and must stay
-          // read-only even on a device that holds a claim. That is why the side is
-          // kept in the address bar after claiming while the key is stripped: it
-          // keeps the two links distinguishable.
-          var want = (who === '0' || who === '1' || who === 'owner' || who === 'relay') ? who : '';
-          var kept = (!owner && want) ? recallClaim(mid, want) : null;
-          if (!kept) {
-            S.role = owner ? 'commish' : 'view';
-            S.side = -1;
-            return { role: S.role, side: S.side, meta: meta };
-          }
-          who = want; key = kept.key;
-        }
-
-        return fb.fs.setDoc(cDoc(fb, mid, who), { uid: S.uid, key: key, at: Date.now() })
-          .then(function () {
-            if (who === 'owner') { S.role = 'commish'; S.side = -1; rememberClaim(mid, who, key); return fb.fs.updateDoc(mDoc(fb, mid), { ownerUid: S.uid }); }
-            // A relay machine watches like anyone else and publishes the scores.
-            // It never takes ownership, so the commissioner keeps his own browser.
-            if (who === 'relay') { S.role = 'relay'; S.side = -1; rememberClaim(mid, who, key); return; }
-            S.role = 'team'; S.side = Number(who);
-            rememberClaim(mid, who, key);
-          })
-          .catch(function () {
-            S.err = 'That link could not be opened \u2014 the code may be from an older matchup. ' +
-              'Ask the commissioner to send a fresh one.';
-            S.role = 'view'; S.side = -1;
-          })
-          .then(function () { return { role: S.role, side: S.side, meta: meta }; });
+        return API.session(mid).then(function (r) { return { role: r.role, side: r.side, meta: meta }; });
       });
     },
 
-    /* Work out what this browser is allowed to do, without trusting the URL.
-       A claim we cannot read is proven by trying a harmless write. */
-    whoAmI: function (mid) {
-      var fb = S.fb;
-      return fb.fs.getDoc(mDoc(fb, mid)).then(function (snap) {
-        if (!snap.exists()) throw new Error('No matchup at that address.');
-        var m = snap.data();
-        if (m.ownerUid === S.uid) { S.role = 'commish'; S.side = -1; }
-        return { role: S.role, side: S.side, meta: m };
+    /* Log in with whatever was typed: a finalist's code, the spare machine's code,
+       or the commissioner password. The rules decide; a wrong one is simply refused. */
+    login: function (text, mid) {
+      var fb = S.fb, raw = String(text || '').trim();
+      if (!raw) return Promise.reject(new Error('Type the code you were sent, or the commissioner password.'));
+      var pc = API.parseCode(raw);
+      var asCode = (pc && mid)
+        ? fb.fs.setDoc(xDoc(fb, mid, S.uid), { role: pc.role, code: pc.code, at: Date.now() }).then(function () { return { role: pc.role }; })
+        : Promise.reject(new Error('not a code'));
+      return asCode.catch(function () {
+        // Not a code for this matchup, so perhaps the password. Tried second, so a
+        // password that happens to look like a code still works.
+        return fb.fs.setDoc(qDoc(fb, S.uid), { code: raw, at: Date.now() }).then(function () { S.commish = true; return null; });
+      }).then(function (sess) {
+        S.note = '';
+        return settle(sess);
+      }, function () {
+        throw new Error(pc && !mid
+          ? 'That looks like a finalist’s code, but no matchup is open here. Open the league link first, then log in.'
+          : 'That was not accepted. Check it against what you were sent — capitals, spaces and dashes do not matter in a code.');
       });
+    },
+
+    /* Forget this browser's logins. */
+    logout: function (mid) {
+      var fb = S.fb, quiet = function () {};
+      return Promise.all([
+        fb.fs.deleteDoc(qDoc(fb, S.uid)).catch(quiet),
+        mid ? fb.fs.deleteDoc(xDoc(fb, mid, S.uid)).catch(quiet) : null
+      ]).then(function () { S.commish = false; return settle(null); });
+    },
+
+    /* Commissioner: create a matchup from the card's current state, with a code for
+       each finalist and one for a spare machine. */
+    create: function (state) {
+      var fb = S.fb, mid = rand(MID_LEN);
+      var keys = { k_0: rand(KEY_LEN), k_1: rand(KEY_LEN), k_relay: rand(KEY_LEN) };
+      var meta = {
+        season: state.season, week: state.week, status: 'open',
+        commishEmail: state.email || '',
+        rules: state.rules, updatedAt: Date.now()
+      };
+      return fb.fs.setDoc(mDoc(fb, mid), meta)
+        .catch(function () { throw new Error('this browser is not logged in as the commissioner'); })
+        .then(function () { return fb.fs.setDoc(kDoc(fb, mid), keys); })
+        .then(function () {
+          return Promise.all([0, 1].map(function (i) {
+            var d = sidePayload(state.sides[i]); d.updatedBy = S.uid;
+            return fb.fs.setDoc(sDoc(fb, mid, i), d);
+          }));
+        })
+        .then(function () {
+          S.mid = mid; S.role = 'commish';
+          return { mid: mid, keys: keys };
+        });
+    },
+
+    /* Commissioner: the codes for a matchup, whenever he wants them. */
+    keys: function (mid) {
+      var fb = S.fb;
+      return fb.fs.getDoc(kDoc(fb, mid)).then(function (s) { return s.exists() ? s.data() : null; });
+    },
+
+    /* Commissioner: replace one code. Anyone logged in with the old one is refused
+       at their next save and has to log in again with the new one. */
+    newCode: function (mid, role) {
+      var fb = S.fb, patch = {};
+      patch['k_' + role] = rand(KEY_LEN);
+      return fb.fs.updateDoc(kDoc(fb, mid), patch).then(function () { return API.keys(mid); });
     },
 
     /* Live updates. cb gets { meta, sides, feed } whenever anything changes. */
@@ -1466,8 +1453,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     /* Write one lineup. Rules decide whether we are allowed to. */
     pushSide: function (i, side) {
       var fb = S.fb, d = sidePayload(side);
-      d.claimedBy = S.uid;
-      d.claimedAt = Date.now();
+      d.updatedBy = S.uid;
       return fb.fs.updateDoc(sDoc(fb, S.mid, i), d);
     },
 
@@ -1480,7 +1466,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       });
     },
 
-    /* Commissioner only: the relayed scoreboard. One document, overwritten. */
+    /* The relayed scoreboard. One document, overwritten. */
     pushFeed: function (payload) {
       var fb = S.fb;
       return fb.fs.setDoc(fDoc(fb, S.mid), {
@@ -1488,12 +1474,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       });
     },
 
-    /* Every matchup this browser's identity owns, newest first. The query has to
-       name ownerUid or the rules refuse it. */
-    listMine: function () {
+    /* Commissioner: every matchup there is, newest first. */
+    listAll: function () {
       var fb = S.fb;
-      var q = fb.fs.query(fb.fs.collection(fb.db, 'matchups'), fb.fs.where('ownerUid', '==', S.uid));
-      return fb.fs.getDocs(q).then(function (snap) {
+      return fb.fs.getDocs(fb.fs.collection(fb.db, 'matchups')).then(function (snap) {
         var rows = [];
         snap.forEach(function (doc) {
           var m = doc.data() || {};
@@ -1513,68 +1497,65 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       }));
     },
 
-    /* Delete a matchup and everything under it. Children first: losing the parent
-       first would leave the rules unable to prove ownership of the rest. */
+    /* Delete a matchup and everything under it. Firestore has no "delete this and
+       all beneath it" from a browser, so every path is named - miss one and a
+       deleted matchup leaves a readable lineup behind. Children first: the list of
+       logins has to be read while there is still something to read. */
     remove: function (mid) {
       var fb = S.fb, stuck = [];
+      var paths = [['matchups', mid, 'sides', '0'], ['matchups', mid, 'sides', '1'], ['matchups', mid, 'feed', 'live'],
+        ['matchups', mid, 'private', 'keys'],
+        // left by matchups published before the password login
+        ['matchups', mid, 'claims', '0'], ['matchups', mid, 'claims', '1'], ['matchups', mid, 'claims', 'owner'],
+        ['matchups', mid, 'claims', 'relay'], ['tickets', mid]];
       // A refusal here must not pass for success: a lineup left behind is still
       // readable by anyone holding the old link.
-      return Promise.all(OWNED(mid).map(function (path) {
-        return fb.fs.deleteDoc(fb.fs.doc(fb.db, path)).catch(function (e) {
-          if (!/not-found|No document/i.test(String(e && e.message))) stuck.push(path.split('/').slice(2).join('/'));
+      function drop(parts) {
+        return fb.fs.deleteDoc(P(fb, parts)).catch(function (e) {
+          if (!/not-found|No document/i.test(String(e && e.message))) stuck.push(parts.slice(-2).join('/'));
         });
-      })).then(function () {
-        if (stuck.length) throw new Error('could not remove ' + stuck.join(', ') + ' \u2014 nothing was deleted');
+      }
+      return fb.fs.getDocs(fb.fs.collection(fb.db, 'matchups', mid, 'sessions')).then(function (snap) {
+        snap.forEach(function (doc) { paths.push(['matchups', mid, 'sessions', doc.id]); });
+      }, function () { stuck.push('the list of logins'); }).then(function () {
+        return Promise.all(paths.map(drop));
+      }).then(function () {
+        if (stuck.length) throw new Error('could not remove ' + stuck.join(', ') + ' — the matchup itself was left in place');
         return fb.fs.deleteDoc(mDoc(fb, mid));
       }).then(function () {
-        try { localStorage.removeItem('ffchamp.claim.' + mid); } catch (e) {}
-        if (S.mid === mid) { S.mid = ''; S.on = false; }
+        if (S.mid === mid) { S.mid = ''; }
       });
     },
 
-    links: function (origin, mid, keys) {
-      var base = String(origin).split('#')[0].split('?')[0];
-      return {
-        side0: base + '#m=' + mid + '&w=0&k=' + keys.k_0,
-        side1: base + '#m=' + mid + '&w=1&k=' + keys.k_1,
-        owner: base + '#m=' + mid + '&w=owner&k=' + keys.k_owner,
-        relay: base + '#m=' + mid + '&w=relay&k=' + keys.k_relay,
-        league: base + '#m=' + mid
-      };
+    /* The one link there is. It says which matchup, and gives no access to anything. */
+    leagueLink: function (origin, mid) {
+      return String(origin).split('#')[0].split('?')[0] + '#m=' + mid;
     },
 
-    /* A join code is the same secret in a shape someone can type or read aloud.
-       AFC-7KQ2MN4P-X3H9RT2WQ  =  label, matchup, key. */
-    LABELS: { '0': 'AFC', '1': 'NFC', 'owner': 'CMSH', 'relay': 'RLY' },
-
-    joinCode: function (mid, who, key) {
-      return (API.LABELS[String(who)] || 'FF') + '-' + String(mid).toUpperCase() + '-' + String(key).toUpperCase();
+    /* A code as it is shown and sent: AFC-7KQ2M-N4PX3. The label says whose it is,
+       so logging in knows what to try and a finalist can see he has the right one. */
+    LABELS: LABELS,
+    showCode: function (role, key) {
+      var k = String(key || '').toUpperCase();
+      return (LABELS[String(role)] || '') + '-' + k.slice(0, 5) + '-' + k.slice(5);
+    },
+    codes: function (keys) {
+      keys = keys || {};
+      return { side0: API.showCode('0', keys.k_0), side1: API.showCode('1', keys.k_1), relay: API.showCode('relay', keys.k_relay) };
     },
 
-    joinCodes: function (mid, keys) {
-      return {
-        side0: API.joinCode(mid, '0', keys.k_0),
-        side1: API.joinCode(mid, '1', keys.k_1),
-        owner: API.joinCode(mid, 'owner', keys.k_owner),
-        relay: API.joinCode(mid, 'relay', keys.k_relay)
-      };
+    /* Forgiving: spaces, missing dashes and any case are all fine. */
+    parseCode: function (text) {
+      var up = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), role = null;
+      if (up.indexOf('AFC') === 0) role = '0';
+      else if (up.indexOf('NFC') === 0) role = '1';
+      else if (up.indexOf('RLY') === 0) role = 'relay';
+      if (role === null || up.length !== 3 + KEY_LEN) return null;
+      return { role: role, code: up.slice(3).toLowerCase() };
     },
 
-    /* Forgiving: accepts spaces, missing dashes, any case, and a pasted link. */
-    parseJoin: function (text) {
-      var t = String(text || '').trim();
-      if (t.indexOf('#m=') >= 0) return API.parseHash(t.slice(t.indexOf('#')));
-      var up = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      var who = null;
-      if (up.indexOf('AFC') === 0) { who = '0'; up = up.slice(3); }
-      else if (up.indexOf('NFC') === 0) { who = '1'; up = up.slice(3); }
-      else if (up.indexOf('CMSH') === 0) { who = 'owner'; up = up.slice(4); }
-      else if (up.indexOf('RLY') === 0) { who = 'relay'; up = up.slice(3); }
-      if (who === null || up.length < MID_LEN + KEY_LEN) return null;
-      return { mid: up.slice(0, MID_LEN).toLowerCase(), who: who, key: up.slice(MID_LEN, MID_LEN + KEY_LEN).toLowerCase() };
-    },
-
-    /* #m=<id>&w=<0|1|owner>&k=<key> */
+    /* #m=<id>. Anything else on the end is from the days when links carried keys;
+       it is ignored, and noted so the page can say so. */
     parseHash: function (hash) {
       var h = String(hash || '').replace(/^#/, '');
       if (h.indexOf('m=') < 0) return null;
@@ -1583,7 +1564,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         var j = p.indexOf('=');
         if (j > 0) out[p.slice(0, j)] = decodeURIComponent(p.slice(j + 1));
       });
-      return out.m ? { mid: out.m, who: out.w === undefined ? '' : out.w, key: out.k || '' } : null;
+      return out.m ? { mid: out.m, old: out.k !== undefined || out.w !== undefined } : null;
     }
   };
 
@@ -1705,108 +1686,19 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   //   commish - the commissioner's own copy: everything editable
   //   team    - a finalist's link: he can only swap players between his starters and his bench
   //   view    - the league's read-only link
-  var MODE = 'commish', RETURN_SIDE = 0, LINK_SRC = '', MY_SIDE = 0;
-  // The page exactly as it loaded, before anything was drawn into it. A copy with a lineup
-  // baked in is made from this, so a finalist can be emailed a file instead of a link.
-  var PRISTINE = '<!doctype html>\n' + document.documentElement.outerHTML;
+  // What this browser is, as far as the card is concerned: 'commish', 'team' (a finalist,
+  // on side MY_SIDE) or 'view'. A card with no matchup open is a commissioner's scratch card.
+  var MODE = 'commish', MY_SIDE = 0;
 
+  // A whole card as one string: "Copy setup" in Set up rosters, for carrying a card from
+  // one of the commissioner's devices to another before it is published.
   function encode(s) { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function b64d(code) { return decodeURIComponent(escape(atob(String(code).trim().replace(/-/g, '+').replace(/_/g, '/')))); }
-  function clean(x) { return String(x == null ? '' : x).replace(/[|;,~@]/g, ' ').trim(); }
-  // An address has to keep its @ and dots; only the field separator is dangerous here.
-  function cleanEmail(x) { return String(x == null ? '' : x).replace(/[|\s]/g, '').trim(); }
-
-  // A lineup code is a short delimited string, so the links stay short enough to text.
-  function packSide(side) {
-    return [side.starters.map(function (x) { return clean(x.name) + ',' + clean(x.team); }).join(';'),
-      side.bench.map(function (x) { return clean(x.pos) + ',' + clean(x.name) + ',' + clean(x.team); }).join(';'),
-      (side.log || []).slice(-40).map(function (e) { return e.t + ',' + clean(e.a) + ',' + clean(e.b); }).join('~')];
-  }
-  function rulesDiff() {
-    var out = [];
-    Object.keys(C.DEFAULT_RULES).forEach(function (k) {
-      if (k === 'paTiers') { if (state.rules.paTiers.join('.') !== C.DEFAULT_RULES.paTiers.join('.')) out.push('paTiers=' + state.rules.paTiers.join('.')); }
-      else if (Number(state.rules[k]) !== Number(C.DEFAULT_RULES[k])) out.push(k + '=' + state.rules[k]);
-    });
-    return out.join('~');
-  }
-  /** kind: 'v' both sides read-only, 'e' both sides with one of them editable by its finalist,
-      'r' one side sent back to the commissioner. */
-  function packLink(kind, side, asSide) {
-    var list = kind === 'r' ? [side] : [0, 1];
-    var f = ['6', state.season, state.week, kind, kind === 'v' ? '' : (asSide === undefined ? side : asSide),
-      list.map(function (i) { return clean(state.sides[i].manager); }).join('@'),
-      kind === 'e' ? cleanEmail(state.email || '') : ''];
-    list.forEach(function (i) { var p = packSide(state.sides[i]); f.push(p[0], p[1], p[2]); });
-    f.push(kind === 'r' ? '' : rulesDiff());
-    return encode0(f.join('|'));
-  }
-  function encode0(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function unpackLink(code) {
-    var f = b64d(code).split('|');
-    if (f[0] !== '6' || 'ver'.indexOf(f[3]) < 0) throw new Error('that is not a lineup code from this version of the card');
-    var names = (f[5] || '').split('@'), out = { kind: f[3], side: f[4] === '' ? null : Number(f[4]), season: Number(f[1]), week: Number(f[2]), sides: [] };
-    out.email = f[6] || '';
-    var count = out.kind === 'r' ? 1 : 2, i = 7;
-    for (var k = 0; k < count; k++) {
-      var starters = String(f[i++] || '').split(';').map(function (t) { var q = t.split(','); return { name: q[0] || '', team: q[1] || '', ov: {} }; });
-      var bench = String(f[i++] || '').split(';').map(function (t) { var q = t.split(','); return { pos: q[0] || '', name: q[1] || '', team: q[2] || '', ov: {} }; });
-      var log = String(f[i++] || '').split('~').filter(Boolean).map(function (t) { var q = t.split(','); return { t: Number(q[0]) || 0, a: q[1] || '', b: q[2] || '' }; });
-      out.sides.push({ manager: names[k] || '', starters: starters, bench: bench, log: log });
-    }
-    out.rules = f[i] || '';
-    if (!out.sides.length || (out.kind !== 'v' && !(out.side >= 0 && out.side <= 1))) throw new Error('that lineup code is incomplete');
-    return out;
-  }
-  function applyRules(diff) {
-    String(diff || '').split('~').filter(Boolean).forEach(function (pair) {
-      var q = pair.split('='), k = q[0], v = q[1];
-      if (k === 'paTiers') { var t = String(v).split('.').map(Number); if (t.length === 7 && t.every(isFinite)) state.rules.paTiers = t; }
-      else if (k in state.rules && isFinite(Number(v))) state.rules[k] = Number(v);
-    });
-  }
   function decode(code) {
     var t = String(code || '').trim(); var i = t.indexOf('#s='); if (i >= 0) t = t.slice(i + 3);
     t = t.replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(decodeURIComponent(escape(atob(t))));
   }
-  function blankState(season, week) {
-    var f = freshState();
-    f.season = Number(season) || f.season; f.week = Number(week) || f.week; f.seasonChosen = true;
-    return f;
-  }
-  /** Turn a code the commissioner sent out into the state this page should run on. */
-  function fromCode(code, remember) {
-    var p = unpackLink(code);
-    if (p.kind === 'r') throw new Error('that is a lineup sent back to a commissioner, not one sent out');
-    MODE = p.kind === 'v' ? 'view' : 'team'; LINK_SRC = String(code).slice(0, 32);
-    var fresh = blankState(p.season, p.week);
-    if (MODE === 'view') fresh.sides = tidy({ v: 3, sides: p.sides }).sides;
-    else {
-      // The finalist keeps his real side number, so AFC stays on the left for everyone.
-      RETURN_SIDE = p.side; MY_SIDE = p.side;
-      fresh.sides = tidy({ v: 3, sides: p.sides }).sides;
-      fresh.sides[MY_SIDE].log = p.sides[MY_SIDE].log || [];
-    }
-    state = fresh; state.email = p.email || ''; applyRules(p.rules);
-    if (MODE === 'team' && remember !== false) {
-      // Open the same lineup again later and the finalist's own changes are still there.
-      try {
-        var kept = JSON.parse(localStorage.getItem(STORE + '.team') || 'null');
-        if (kept && kept.src === LINK_SRC) {
-          var k = tidy(kept.state);
-          k.sides[MY_SIDE].log = (kept.state.sides[MY_SIDE] || {}).log || [];
-          k.sides[1 - MY_SIDE] = fresh.sides[1 - MY_SIDE];   // the opponent always comes from the fresh link
-          state = k;
-        }
-      } catch (e) { /* no kept copy */ }
-    }
-    return state;
-  }
   function load() {
-    var m = /^#(v|e)=(.+)$/.exec(location.hash || '');
-    if (m) { try { return fromCode(m[2]); } catch (e) { MODE = 'commish'; } }
-    if (window.FFSEED) { try { return fromCode(String(window.FFSEED)); } catch (e) { MODE = 'commish'; } }
     try { if (location.hash.indexOf('#s=') === 0) { var st = tidy(decode(location.hash)); history.replaceState(null, '', location.pathname + location.search); return st; } } catch (e) { /* fall through */ }
     try { var raw = localStorage.getItem(STORE); if (raw) return tidy(JSON.parse(raw)); } catch (e) { /* storage unavailable */ }
     return freshState();
@@ -1814,13 +1706,14 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   // ---- live sync (dormant unless the page is served with a firebase-config.js) ----
   var SYNCON = false;        // signed in and watching a matchup
   var SYNCMSG = '';          // what to tell the user about sync, if anything
-  var SYNCLINKS = null;      // {links, codes} shown once after publishing
+  var KEYS = null;           // the matchup's codes, once the commissioner's card has read them
+  var KEYSERR = '';
+  var NEWCODE = '';          // the code a replacement has been armed for
   var RELAY = null;          // scores relayed by the commissioner's browser
   var MLIST = null;          // published matchups, once looked up
   var MLISTERR = '';
   var MDEL = '';             // the matchup a delete has been armed for
   var RELAYME = false;       // this browser holds the relay key: read-only, but it publishes the scores
-  var USURPED = false;       // the commissioner role has moved to another device
   var pushTimer = null;
   var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
   // The league copy of each document, as this card last took it on or last sent
@@ -1889,18 +1782,29 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function pushRefused(what, e) {
     var why = String(e && (e.code || e.message) || e);
     var denied = /permission/i.test(why);
-    var text = 'Not saved. ' + (denied
-      ? 'This browser is not allowed to change ' + docName(what) + ' right now.'
-      : 'The league database refused the change to ' + docName(what) + ' (' + why + ').');
-    text += ' The card has gone back to what the league sees.';
-    if (denied) {
-      text += MODE === 'commish'
-        ? ' Reload this page to take the commissioner role back, then make the change again.'
-        : ' Open your own link again, or ask the commissioner for a fresh one.';
+    function tell(text) {
+      SYNCALERT = { kind: 'err', text: text + ' The card has gone back to what the league sees.' };
+      if (what === 'meta') BASE.meta = null; else BASE.sides[what] = null;   // drop the unsent copy
+      if (LASTBAG) adopt(LASTBAG); else update();
     }
-    SYNCALERT = { kind: 'err', text: text };
-    if (what === 'meta') BASE.meta = null; else BASE.sides[what] = null;   // drop the unsent copy
-    if (LASTBAG) adopt(LASTBAG); else update();
+    if (!denied) { tell('Not saved. The league database refused the change to ' + docName(what) + ' (' + why + ').'); return; }
+    // Refused for want of permission. Either this browser's login has stopped working
+    // (the code was replaced, or the password changed) or it is still good and the
+    // change is simply not allowed just now. Ask, because the two need different words.
+    var S = window.FFSYNC, was = MODE;
+    S.session(S.state.mid).then(function (r) { return r; }, function () { return { role: MODE === 'team' ? 'team' : MODE, side: MY_SIDE }; })
+      .then(function (r) {
+        var still = (was === 'commish' && r.role === 'commish') || (was === 'team' && r.role === 'team' && r.side === MY_SIDE);
+        if (still) {
+          tell('Not saved. ' + (was === 'team' ? 'The commissioner has locked the lineups, so they cannot be changed now.'
+            : 'This browser is not allowed to change ' + docName(what) + ' right now.'));
+          return;
+        }
+        applyRole(r);
+        tell('Not saved. This browser is no longer logged in — ' +
+          (was === 'commish' ? 'the commissioner password has been changed' : 'your code has been replaced') +
+          '. Log in again, then make the change again.');
+      });
   }
   /** A save that has not been answered after a while is worth mentioning: the usual cause is no connection. */
   function watchStall() {
@@ -1937,9 +1841,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     syncPush();
     try {
       if (PREVIEW) return;                                           // a preview never writes anything down
-      if (MODE === 'view') return;                                   // the league's copy keeps nothing
-      if (MODE === 'team') localStorage.setItem(STORE + '.team', JSON.stringify({ src: LINK_SRC, state: state }));
-      else localStorage.setItem(STORE, JSON.stringify(state));
+      // Only the commissioner's own card is kept in the browser. A finalist's and the
+      // league's come from the database every time.
+      if (MODE !== 'commish') return;
+      localStorage.setItem(STORE, JSON.stringify(state));
     } catch (e) { /* storage unavailable */ }
   }
 
@@ -2547,18 +2452,28 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
         '<button class="btn btn--ghost" id="btnSetup" data-act="setup">Set up rosters</button>' +
-        (syncReady() ? '<button class="btn" id="btnShare" data-act="share">Share links</button>' : '') + '</span>';
+        (syncReady() ? '<button class="btn" id="btnShare" data-act="share">' + (SYNCON ? 'Link and codes' : 'Publish') + '</button>' : '') +
+        logButton() + '</span>';
     }
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
         '<span class="sub">You can move your own players until each game kicks off</span>' +
         '<span class="sp">' +
         '<button class="btn btn--ghost" data-act="rules">Scoring</button>' +
-        '</span>';
+        logButton() + '</span>';
     }
-    return '<span class="who2">League view</span><span class="sub">Read-only — shared by the commissioner</span>' +
+    return '<span class="who2">League view</span><span class="sub">' +
+      (RELAYME ? 'Relaying scores to the league' : 'Read-only \u2014 log in to change a lineup') + '</span>' +
       '<span class="sp">' +
-      '<button class="btn btn--ghost" data-act="rules">Scoring</button></span>';
+      '<button class="btn btn--ghost" data-act="rules">Scoring</button>' + logButton() + '</span>';
+  }
+  /** Everyone gets the same link, so everyone gets the same button. Who you are is what you type into it. */
+  function logButton() {
+    if (!syncReady() || PREVIEW) return '';
+    var S = window.FFSYNC.state;
+    return (S.role !== 'view')
+      ? '<button class="btn btn--ghost" id="btnLog" data-act="logout">Log out</button>'
+      : '<button class="btn" id="btnLog" data-act="login">Log in</button>';
   }
 
   function fillPeriodPickers() {
@@ -2608,8 +2523,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function build() { builtMode = ''; render(); }
 
   function render() {
-    if (builtMode !== MODE) {
-      builtMode = MODE;
+    // What the bar and the rows are built for: the mode, and anything else the bar's buttons depend on.
+    var shape = MODE + '/' + MY_SIDE + '/' + (RELAYME ? 'r' : '') + (SYNCON ? 's' : '') + (PREVIEW ? 'p' : '') +
+      '/' + (window.FFSYNC ? window.FFSYNC.state.role : '');
+    if (builtMode !== shape) {
+      builtMode = shape;
       document.body.className = 'mode-' + MODE;
       $('bar').className = 'bar' + (MODE === 'team' ? (MY_SIDE ? ' bar--nfc' : ' bar--afc') : '');
       $('bar').innerHTML = barHTML();
@@ -2792,28 +2710,21 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         ' sees.</strong> Nothing you do here is saved, and your own card is untouched. ' +
         '<button class="btn btn--ghost" data-act="endPreview">Back to commissioner</button></p></div>';
     }
-    // Only meaningful on a card running as a file. On the hosted page a lineup
-    // arrives through its own link, and joining by code is done from Share, so
-    // this doorway is clutter whether or not a matchup is open yet.
-    var hosted = !!(window.FFSYNC && window.FFSYNC.configured());
-    // Lineups arrive by link now, so a blank card has nothing to paste.
-    if (USURPED) {
-      notice += '<div class="notice notice--warn"><p><strong>The commissioner role has moved to another device.</strong> ' +
-        'You opened your commissioner link somewhere else \u2014 a phone, another computer \u2014 and that browser holds it now. ' +
-        'Changes made here will be refused. Reload this page to take the role back; whichever device you load last is the one that has it.</p></div>';
-    }
-    if (RELAYERR && SYNCON && (MODE === 'commish' || RELAYME) && !USURPED) {
+    if (RELAYERR && SYNCON && (MODE === 'commish' || RELAYME)) {
       notice += '<div class="notice notice--warn"><p><strong>Scores from this screen are not reaching the league.</strong> ' +
-        (/permission/i.test(RELAYERR) ? 'This browser is no longer allowed to publish them. ' + (RELAYME
-          ? 'The matchup was probably published again: open the new spare-machine link here.'
-          : 'Reload this page to take the commissioner role back.')
+        (/permission/i.test(RELAYERR) ? 'This browser is no longer logged in to publish them \u2014 ' + (RELAYME
+          ? 'the spare-machine code may have been replaced. Log out, then log in with the current one.'
+          : 'the commissioner password may have been changed. Log out, then log in again.')
           : 'The league database refused them (' + h(RELAYERR) + ').') + '</p></div>';
+    }
+    if (LOGNOTE) {
+      notice += '<div class="notice notice--warn"><p>' + h(LOGNOTE) + ' <button class="btn" data-act="login">Log in</button></p></div>';
     }
     if (RELAYME) {
       notice += '<div class="notice"><p><strong>This screen is relaying scores to the league.</strong> ' +
         'Leave it open and leave this machine on. It publishes what it can see of the games every time it ' +
         'refreshes, so anyone whose own connection cannot reach ESPN still gets live scores. ' +
-        'Nothing here can be edited.</p>' +
+        'Nothing here can be edited. Log out to stop.</p>' +
         (feed.updatedAt ? '<p>Last published ' +
           h(feed.updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })) +
           '.</p>' : '') + '</div>';
@@ -3178,16 +3089,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var act = el.getAttribute('data-act');
     if (act === 'refresh') refresh(true);
     else if (act === 'rules') openRules();
-    else if (act === 'share') {
-      if (MODE !== 'team') { openShare(); return; }
-      var code = packLink('r', MY_SIDE, RETURN_SIDE);
-      copyText(code).then(function () { shareNote = 'Copied. Paste it into an email or text to your commissioner.'; openShare(); },
-        function () { shareNote = ''; openShare(); var t = $('outCode'); if (t) { t.focus(); t.select(); } });
-    }
-    else if (act === 'useCode') {
-      try { startFromCode($('seedCode').value); }
-      catch (err) { $('seedMsg').textContent = 'That code could not be read (' + (err.message || err) + ').'; }
-    }
+    else if (act === 'share') openShare();
+    else if (act === 'login') openLogin();
+    else if (act === 'logout') doLogout();
     else if (act === 'endPreview') endPreview();
     else if (act === 'newBuild') location.replace(location.pathname + '?v=' + encodeURIComponent(NEWBUILD) + location.hash);
     else if (act === 'setup') openSetup();
@@ -3210,31 +3114,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     benchDefault();
     document.title = MODE === 'team' ? 'My championship lineup' : 'Championship Score Card';
   }
-  /** A finalist pasted the code his commissioner emailed him: switch this page over to his lineup. */
-  function startFromCode(code) {
-    fromCode(String(code).trim());
-    save(); applyMode(); build(); feed.key = ''; refresh(true);
-  }
-
-  // ------------------------------------------------------------ sharing: links out, lineups back
-  function realPage() { return /^(https?|file):$/.test(location.protocol); }
-  function inPreview() {
-    if (!realPage()) return true;
-    try { return window.top !== window.self; } catch (e) { return true; }
-  }
-  function isHosted() {
-    return /^https?:$/.test(location.protocol) && !!location.hostname && !inPreview();
-  }
-  function previewWarning() {
-    return '<p class="warnbox"><strong>You are looking at a preview of this card, not the file itself.</strong> ' +
-      'Saving files and copying links are turned off in a preview, so these buttons will do nothing here. ' +
-      'Download the card, open it from your own computer, and everything on this screen works.</p>';
-  }
-  function baseUrl() {
-    var pub = String(state.pub || '').trim();
-    return (pub || location.href).split('#')[0];
-  }
-  function linkFor(kind, side) { return baseUrl() + '#' + kind + '=' + packLink(kind, side); }
+  // ------------------------------------------------------------ sharing: one link, and the codes
+  function baseUrl() { return location.href.split('#')[0]; }
   function whenText(ms) { try { return new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
   function logHTML(side) {
     var log = side.log || [];
@@ -3245,37 +3126,38 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
   function sideLabel(i) { return state.sides[i].manager || (i ? 'the second finalist' : 'the first finalist'); }
 
-  // Every link, code and label as one plain block: what you paste into a note,
-  // or mail to yourself, so the one-time keys are not lost with the dialog.
-  function allLinksText() {
-    if (!SYNCLINKS) return '';
-    var L = SYNCLINKS.links, C = SYNCLINKS.codes, nl = '\n';
-    return 'Graco fantasy championship \u2014 ' + state.season + ' week ' + state.week + nl +
-      'Keep this. These codes are shown once and cannot be looked up again from the card.' + nl + nl +
-      'AFC \u2014 ' + sideLabel(0) + '  (send to him only)' + nl +
-      '  link: ' + L.side0 + nl + '  code: ' + C.side0 + nl + nl +
-      'NFC \u2014 ' + sideLabel(1) + '  (send to him only)' + nl +
-      '  link: ' + L.side1 + nl + '  code: ' + C.side1 + nl + nl +
-      'The league \u2014 read-only, send to everyone' + nl +
-      '  link: ' + L.league + nl + nl +
-      'Spare machine \u2014 keep private' + nl +
-      '  Open this on a PC on a different network and leave it there. It publishes scores' + nl +
-      '  to the league and can change nothing.' + nl +
-      '  link: ' + L.relay + nl + '  code: ' + C.relay + nl + nl +
-      'You \u2014 KEEP PRIVATE, do not forward' + nl +
-      '  link: ' + L.owner + nl + '  code: ' + C.owner + nl + nl +
-      'Opening the private link on any browser makes that browser the commissioner.' + nl;
+  function leagueLink() { return window.FFSYNC.leagueLink(location.href, window.FFSYNC.state.mid); }
+  /** What to send one finalist: the link, his code, and what to do with them. */
+  function inviteText(i) {
+    var C2 = window.FFSYNC.codes(KEYS);
+    return (state.sides[i].manager ? state.sides[i].manager + ' — your' : 'Your') + ' championship lineup:\n' +
+      leagueLink() + '\n\n' +
+      'Tap Log in and enter this code: ' + C2['side' + i] + '\n\n' +
+      'You can move your own players until each one’s game kicks off. It saves itself. ' +
+      'The code works on any phone or computer; keep it to yourself.';
+  }
+  // The link and every code as one plain block, for the commissioner's own notes.
+  function allCodesText() {
+    if (!KEYS) return '';
+    var C2 = window.FFSYNC.codes(KEYS), nl = '\n';
+    return 'Graco fantasy championship — ' + state.season + ' week ' + state.week + nl + nl +
+      'The link — the same one for everybody' + nl + '  ' + leagueLink() + nl + nl +
+      'AFC — ' + sideLabel(0) + '  (send to him only)' + nl + '  code: ' + C2.side0 + nl + nl +
+      'NFC — ' + sideLabel(1) + '  (send to him only)' + nl + '  code: ' + C2.side1 + nl + nl +
+      'Spare machine — keep private' + nl +
+      '  Open the link on a PC on a different network, log in with this code and leave it there.' + nl +
+      '  It publishes scores to the league and can change nothing.' + nl + '  code: ' + C2.relay + nl + nl +
+      'On the page, tap Log in and type a code. The commissioner logs in the same way, with the commissioner password.' + nl;
   }
 
   function syncReady() { return !!(window.FFSYNC && window.FFSYNC.configured()); }
 
-  // Everything this commissioner has published. The rules only allow the query
-  // when it is narrowed to his own uid, so this can never show anyone else's.
+  // Every matchup there is. Only a browser logged in as commissioner may ask.
   function loadMatchups() {
     if (!syncReady()) return;
     MLISTERR = '';
     window.FFSYNC.start()
-      .then(function () { return window.FFSYNC.listMine(); })
+      .then(function () { return window.FFSYNC.listAll(); })
       .then(function (rows) {
         return Promise.all(rows.map(function (r) {
           return window.FFSYNC.peek(r.mid).then(function (names) { r.names = names; return r; });
@@ -3283,24 +3165,30 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       })
       .then(function (rows) { MLIST = rows; openShare(); })
       .catch(function (e) {
-        MLISTERR = (e && e.message) ? e.message : String(e);
+        MLISTERR = /permission/i.test(String(e && (e.code || e.message))) ? 'Log in as the commissioner to see the matchups.' : ((e && e.message) ? e.message : String(e));
         MLIST = []; openShare();
       });
   }
+  function loadKeys() {
+    var S = window.FFSYNC;
+    KEYSERR = '';
+    S.keys(S.state.mid).then(function (k) { KEYS = k; if (!k) KEYSERR = 'This matchup has no codes stored.'; },
+      function (e) { KEYSERR = 'The codes could not be read: ' + (e && e.message || e); })
+      .then(function () { if ($('dlgShare').open) openShare(); });
+  }
 
   function matchupsHTML() {
-    if (!syncReady() || MODE !== 'commish') return '';
-    var out = '<h3>Matchups you have published</h3>';
+    if (!syncReady() || MODE !== 'commish' || !window.FFSYNC.state.commish) return '';
+    var out = '<h3>All matchups</h3>';
     if (MLISTERR) out += '<p class="warnbox">' + h(MLISTERR) + '</p>';
     if (MLIST === null) {
       return out + '<p><button class="btn btn--ghost" data-f="mlist">Show them</button></p>';
     }
     if (!MLIST.length) {
-      return out + '<p class="help">Nothing published from this browser\u2019s identity yet. ' +
-        'If you published from another machine, open your private commissioner link there first.</p>' +
+      return out + '<p class="help">Nothing has been published yet.</p>' +
         '<p><button class="btn btn--ghost" data-f="mlist">Look again</button></p>';
     }
-    out += '<p class="help">Deleting one removes its lineups, its relayed scores and its keys, and every link to it ' +
+    out += '<p class="help">Deleting one removes its lineups, its relayed scores and its codes, and its link ' +
       'stops working at once. There is no undo.</p>';
     MLIST.forEach(function (m) {
       var here = window.FFSYNC.state.mid === m.mid;
@@ -3321,70 +3209,73 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function syncHTML() {
     var S = window.FFSYNC;
     if (!S || !S.configured()) return '';
-    var out = '<h3>The league copy</h3>';
+    var out = '';
     if (SYNCMSG) out += '<p class="warnbox">' + h(SYNCMSG) + '</p>';
 
-    if (SYNCLINKS) {
-      var rows = [
-        ['side0', sideLabel(0) + ' \u2014 AFC', 'his own link, editable'],
-        ['side1', sideLabel(1) + ' \u2014 NFC', 'his own link, editable'],
-        ['league', 'The league', 'read-only, send to everyone'],
-        ['relay', 'Spare machine \u2014 keep private', 'read-only, but publishes scores; leave it open all weekend'],
-        ['owner', 'You \u2014 keep private', 'whoever opens this becomes the commissioner']
-      ];
-      out += '<p class="help">Published. <strong>These are shown once.</strong> Take a copy before you close this \u2014 ' +
-        'the keys are stored where nothing can read them back, this card included.</p>' +
-        '<p class="help">The league link can go out straight away, before anyone has set a lineup. It is live: ' +
-        'it shows whatever the lineups are at the moment someone opens it, and keeps updating while they watch.</p>';
-      rows.forEach(function (r) {
-        var lk = SYNCLINKS.links[r[0]], cd = SYNCLINKS.codes[r[0]];
-        out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[1]) + '</strong> <span class="help">' + h(r[2]) + '</span></div>' +
-          '<div class="lrow-b"><input type="text" readonly value="' + h(lk) + '" onclick="this.select()">' +
-          '<button class="btn btn--ghost" data-f="copyOne" data-k="' + r[0] + '">Copy link</button></div>' +
-          (cd ? '<div class="lrow-b"><code class="lcode">' + h(cd) + '</code>' +
-                '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[0] + '">Copy code</button></div>' : '') +
-          '</div>';
-      });
-      out += '<h3>Keep a copy of everything</h3>' +
-        '<p class="help">Every link, code and label in one block \u2014 paste it somewhere safe, or mail it to yourself.</p>' +
-        '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allLinksText()) + '</textarea></p>' +
-        '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>' +
-        '<p><label class="help" for="inMailTo">Or send it to an address:</label><br>' +
-        '<input type="text" id="inMailTo" placeholder="you@graco.com" style="width:100%" value="' + h(state.email || '') + '"></p>' +
-        '<p class="inline"><button class="btn" data-f="mailAll">Email these to me</button> ' +
-        '<span class="help">opens your mail app with it written in</span></p>';
-      return out + matchupsHTML();
+    if (SYNCON && MODE === 'commish') {
+      out += '<h3>The link</h3>' +
+        '<p class="help">One link for everybody: the league, both finalists and you. It can go out straight away. ' +
+        'It is live — it shows the lineups as they are when someone opens it and keeps updating while they watch. ' +
+        'On its own it changes nothing.</p>' +
+        '<div class="lrow"><div class="lrow-b"><input type="text" id="outLeague" readonly value="' + h(leagueLink()) + '" onclick="this.select()">' +
+        '<button class="btn btn--ghost" data-f="copyLeague">Copy link</button></div></div>' +
+        '<h3>The codes</h3>';
+      if (!KEYS) {
+        out += '<p class="help">' + h(KEYSERR || 'Fetching the codes…') + '</p>';
+      } else {
+        var C2 = S.codes(KEYS);
+        out += '<p class="help">A finalist opens the link, taps <strong>Log in</strong> and types his code. That lets him move his own ' +
+          'players, from any phone or computer, and nothing else. Send each code to its finalist only. ' +
+          'They stay here: you can come back and read them again at any time.</p>';
+        [['0', 'side0', sideLabel(0) + ' — AFC', 'edits the AFC lineup'],
+          ['1', 'side1', sideLabel(1) + ' — NFC', 'edits the NFC lineup'],
+          ['relay', 'relay', 'Spare machine — keep private', 'publishes scores, changes nothing; leave it logged in all weekend']
+        ].forEach(function (r) {
+          out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[2]) + '</strong> <span class="help">' + h(r[3]) + '</span></div>' +
+            '<div class="lrow-b"><code class="lcode" data-code="' + r[1] + '">' + h(C2[r[1]]) + '</code>' +
+            '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy code</button>' +
+            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a message to send him</button>' : '') +
+            (NEWCODE === r[0]
+              ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace it</button>' +
+                '<button class="btn btn--ghost" data-f="newCodeNo">Keep it</button>'
+              : '<button class="btn btn--ghost" data-f="newCode" data-k="' + r[0] + '">New code</button>') +
+            '</div>' + (NEWCODE === r[0] ? '<p class="help">The old code stops working at once, on every device that used it. ' +
+              'You will need to send the new one.</p>' : '') + '</div>';
+        });
+        out += '<h3>Keep a copy</h3>' +
+          '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allCodesText()) + '</textarea></p>' +
+          '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>' +
+          '<p><label class="help" for="inMailTo">Or send it to yourself:</label><br>' +
+          '<input type="text" id="inMailTo" placeholder="you@example.com" style="width:100%" value="' + h(state.email || '') + '"></p>' +
+          '<p class="inline"><button class="btn" data-f="mailAll">Email these to me</button> ' +
+          '<span class="help">opens your mail app with it written in</span></p>';
+      }
+      out += '<h3>Scores for the league</h3>' +
+        '<p class="help">While this page is open your scores are relayed to the league, for anyone whose browser cannot reach ESPN.</p>' +
+        '<p><button class="btn" data-f="relayNow">Push scores to the league now</button> ' +
+        '<span class="help">' + (RELAY && RELAY.asOf ? 'last pushed ' + h(relayAge()) : 'not pushed yet') + '</span></p>';
+      return out + matchupsHTML() +
+        '<p><button class="btn btn--ghost" data-f="mnew">Start a new matchup</button> ' +
+        '<span class="help">leaves this one as it is and opens your own card, ready to set up and publish</span></p>';
     }
 
     if (SYNCON) {
-      out += matchupsHTML();
-      out += '<p class="help">This card is live. Lineup changes save themselves and everyone with a link sees them.' +
-        (MODE === 'commish' ? ' Your scores are being relayed to the league for anyone whose browser cannot reach ESPN.' : '') + '</p>';
-      if (MODE === 'commish') {
-        out += '<p><button class="btn" data-f="relayNow">Push scores to the league now</button> ' +
-          '<span class="help">' + (RELAY && RELAY.asOf ? 'last pushed ' + h(relayAge()) : 'not pushed yet') + '</span></p>';
-      }
-      return out;
+      return out + '<p class="help">This card is live. Everyone with the link sees the same lineups, and they update as they change.</p>';
     }
 
-    out += matchupsHTML();
-    out += '<p class="help">Publishing puts this matchup in the league database. Each finalist then gets his own link ' +
-      '(and a short code as a backup), edits his lineup, and it saves itself \u2014 no files, no codes to paste back.</p>' +
-      '<p><label class="help" for="inSetupKey">Setup passphrase \u2014 yours, so that nobody who finds this page can create matchups on it. ' +
-      'This browser remembers it.</label><br>' +
-      '<input type="text" id="inSetupKey" placeholder="your setup passphrase" style="width:100%" value="' +
-      h(S.setupKey()) + '"></p>' +
-      '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>' +
-      '<h3>Were you sent a code?</h3>' +
-      '<p class="help">Paste the link or type the code you were sent, such as <code>NFC-7KQ2MN4P-X3H9RT2WQ</code>.</p>' +
-      '<p><input type="text" id="inJoin" placeholder="NFC-\u2026 or a pasted link" style="width:100%"> ' +
-      '<button class="btn" data-f="joinGo">Open it</button> <span id="joinMsg" class="help"></span></p>';
-    return out;
+    // No matchup open: this is the commissioner's own card, not yet published.
+    out += '<h3>Publish this matchup</h3>' +
+      '<p class="help">Publishing puts this matchup in the league database and gives you one link for everybody, ' +
+      'a code for each finalist and one for a spare machine.</p>';
+    if (!S.state.commish) {
+      out += '<p><label class="help" for="inPass">Only the commissioner can publish. Commissioner password:</label><br>' +
+        '<input type="password" id="inPass" autocomplete="current-password" style="width:100%"></p>';
+    }
+    out += '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
+    return out + matchupsHTML();
   }
 
   function shareHTML() {
-    // Everything here used to have a second life as files and pasted codes.
-    // That route is gone: lineups live in the league database and travel as links.
     if (!syncReady()) return '<p class="help">This card is not connected to the league database, so there is nothing to share from it.</p>';
     var out = syncHTML();
     if (MODE === 'team' && SYNCON) {
@@ -3394,67 +3285,44 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     return out;
   }
 
-  var shareNote = '';
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
-    return Promise.reject(new Error('no clipboard here'));
-  }
-  function safeName(x) { return String(x || 'lineup').replace(/[^A-Za-z0-9 ._-]/g, '').trim() || 'lineup'; }
-  /** Save a copy of this very page with a lineup sealed inside it, ready to attach to an email. */
-  function downloadSeeded(code, filename) {
-    var html = PRISTINE.replace('<!--SEED-->', '<script>window.FFSEED=' + JSON.stringify(code) + ';<\/script>');
-    if (inPreview()) {
-      shareNote = 'Saving is turned off in a preview. Download this card, open it from your computer, and the button works.';
-      openShare();
-      return;
-    }
-    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-    var a = document.createElement('a');
-    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
-    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 2000);
-  }
   function openShare() {
-    $('shareTitle').textContent = MODE === 'team' ? 'Send my lineup' : 'Share';
+    $('shareTitle').textContent = SYNCON ? 'Link and codes' : 'Publish';
+    if (SYNCON && MODE === 'commish' && !KEYS && !KEYSERR) loadKeys();
     $('shareBody').innerHTML = shareHTML();
     if (!$('dlgShare').open) $('dlgShare').showModal();
     drawAlert();
   }
   function copyInto(btn, text, done) {
-    var fallback = function () { var t = $('outCode') || $('inCode'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy it from the box'; };
+    var fallback = function () { var t = $('outAll'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy it from the box below'; };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { var was = btn.textContent; btn.textContent = done; setTimeout(function () { btn.textContent = was; }, 1600); }, fallback);
     } else fallback();
   }
-  $('dlgShare').addEventListener('change', function (e) {
-    if (e.target.id === 'inPub') { state.pub = e.target.value.trim(); save(); openShare(); }
-  });
   $('dlgShare').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
-    var f = t.getAttribute('data-f');
-    if (f === 'copyCode') copyInto(t, packLink('r', MY_SIDE, RETURN_SIDE), 'Copied');
-    else if (f === 'publish') {
-      var kEl = $('inSetupKey');
-      if (kEl) window.FFSYNC.setupKey(kEl.value.trim());
-      syncPublish();
-    }
+    var f = t.getAttribute('data-f'), S = window.FFSYNC;
+    if (f === 'publish') syncPublish(($('inPass') || {}).value || '');
     else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
-    else if (f === 'copyOne' && SYNCLINKS) copyInto(t, SYNCLINKS.links[t.getAttribute('data-k')], 'Copied');
-    else if (f === 'copyCodeOne' && SYNCLINKS) copyInto(t, SYNCLINKS.codes[t.getAttribute('data-k')], 'Copied');
-    else if (f === 'copyAll') copyInto(t, allLinksText(), 'Copied');
-    else if (f === 'mlist') { MLIST = null; MDEL = ''; loadMatchups(); t.textContent = 'Looking\u2026'; }
-    else if (f === 'mopen') {
-      // Ask for the commissioner role explicitly. If this browser still owns the
-      // matchup it has it anyway; if the role has moved to another device but this
-      // one kept the key, this takes it back; if neither, it opens read-only.
-      location.hash = '#m=' + t.getAttribute('data-m') + '&w=owner';
-      location.reload();
+    else if (f === 'copyLeague') copyInto(t, leagueLink(), 'Copied');
+    else if (f === 'copyCodeOne' && KEYS) copyInto(t, S.codes(KEYS)[t.getAttribute('data-k')], 'Copied');
+    else if (f === 'copyInvite' && KEYS) copyInto(t, inviteText(Number(t.getAttribute('data-i'))), 'Copied');
+    else if (f === 'copyAll') copyInto(t, allCodesText(), 'Copied');
+    else if (f === 'newCode') { NEWCODE = t.getAttribute('data-k'); openShare(); }
+    else if (f === 'newCodeNo') { NEWCODE = ''; openShare(); }
+    else if (f === 'newCodeYes') {
+      t.disabled = true; t.textContent = 'Replacing…';
+      S.newCode(S.state.mid, t.getAttribute('data-k')).then(function (k) { KEYS = k; NEWCODE = ''; openShare(); },
+        function (err) { NEWCODE = ''; KEYSERR = ''; SYNCMSG = 'That code could not be replaced: ' + (err && err.message || err); openShare(); });
     }
+    else if (f === 'mlist') { MLIST = null; MDEL = ''; loadMatchups(); t.textContent = 'Looking…'; }
+    else if (f === 'mopen') { location.hash = '#m=' + t.getAttribute('data-m'); location.reload(); }
+    else if (f === 'mnew') { location.hash = ''; location.reload(); }
     else if (f === 'mdel') { MDEL = t.getAttribute('data-m'); openShare(); }
     else if (f === 'mdelno') { MDEL = ''; openShare(); }
     else if (f === 'mdelyes') {
-      var mid = t.getAttribute('data-m'), wasHere = window.FFSYNC.state.mid === mid;
-      t.disabled = true; t.textContent = 'Deleting\u2026';
-      window.FFSYNC.remove(mid).then(function () {
+      var mid = t.getAttribute('data-m'), wasHere = S.state.mid === mid;
+      t.disabled = true; t.textContent = 'Deleting…';
+      S.remove(mid).then(function () {
         MDEL = '';
         if (wasHere) { location.hash = ''; location.reload(); return; }
         MLIST = null; loadMatchups();
@@ -3468,43 +3336,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       to = String(to).trim();
       if (!to) { t.textContent = 'Enter an address first'; setTimeout(function () { t.textContent = 'Email these to me'; }, 1800); return; }
       location.href = 'mailto:' + encodeURIComponent(to) +
-        '?subject=' + encodeURIComponent('Championship links \u2014 ' + state.season + ' week ' + state.week) +
-        '&body=' + encodeURIComponent(allLinksText());
-    }
-    else if (f === 'joinGo') {
-      var el = $('inJoin'), msg = $('joinMsg');
-      var hh = window.FFSYNC.parseJoin(el ? el.value : '');
-      if (!hh) { if (msg) msg.textContent = 'That does not look like a code or a link.'; return; }
-      if (msg) msg.textContent = 'Opening\u2026';
-      window.FFSYNC.start().then(function () { return syncJoin(hh); })
-        .then(function () { $('dlgShare').close(); })
-        .catch(function (e) { if (msg) msg.textContent = 'Could not open it: ' + (e && e.message || e); });
-    }
-    else if (f === 'copyTeam') copyInto(t, linkFor('e', Number(t.getAttribute('data-i'))), 'Copied');
-    else if (f === 'copyView') copyInto(t, linkFor('v'), 'Copied');
-    else if (f === 'fileTeam') {
-      var i = Number(t.getAttribute('data-i'));
-      downloadSeeded(packLink('e', i), safeName(sideLabel(i)) + ' - championship lineup.html');
-      t.textContent = 'Saved to your downloads';
-    } else if (f === 'fileView') {
-      downloadSeeded(packLink('v'), 'Championship scoreboard ' + state.season + ' week ' + state.week + '.html');
-      t.textContent = 'Saved to your downloads';
-    }
-    else if (f === 'applyCode') {
-      var raw = String($('inCode').value || '').trim(), msg = $('codeMsg');
-      var cut = raw.lastIndexOf('='); if (cut >= 0) raw = raw.slice(cut + 1);
-      try {
-        var p = unpackLink(raw);
-        if (p.kind !== 'r') throw new Error('that is a link you sent out, not a lineup sent back');
-        var i = p.side, fixed = tidy({ v: 3, sides: [p.sides[0], p.sides[0]] }).sides[0];
-        if (p.kind !== 'r') throw new Error('that is a link sent out, not a lineup sent back');
-        state.sides[i].starters = fixed.starters; state.sides[i].bench = fixed.bench;
-        state.sides[i].log = p.sides[0].log || [];
-        state.sides[i].received = Date.now();
-        if (!state.sides[i].manager && p.sides[0].manager) state.sides[i].manager = p.sides[0].manager;
-        save(); build(); openShare();
-        $('codeMsg').textContent = 'Applied to ' + sideLabel(i) + '.';
-      } catch (err) { msg.textContent = 'That code could not be read (' + (err.message || err) + ').'; }
+        '?subject=' + encodeURIComponent('Championship link and codes — ' + state.season + ' week ' + state.week) +
+        '&body=' + encodeURIComponent(allCodesText());
     }
   });
 
@@ -3542,9 +3375,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     return '<h3>Rosters</h3>' + rosterHTML() +
       '<p class="help">Type a name and the player list fills in his team. Empty a box to clear that spot. For a defence, type the team.</p>' +
       '<div class="inline" style="margin-top:8px"><button class="btn btn--ghost" data-f="blank">Clear everything</button></div>' +
-      '<h3>Where finalists send their lineups</h3>' +
-      '<p class="help">Your email address. It travels inside each finalist’s file, so their card can open a pre-written email back to you — nothing for them to copy or paste.</p>' +
-      '<p><input type="text" id="inEmail" placeholder="you@graco.com" autocomplete="email" style="width:100%" value="' + h(state.email || '') + '"></p>' +
+      '<h3>Your email address</h3>' +
+      '<p class="help">Only used to fill in the address when you email yourself the link and codes.</p>' +
+      '<p><input type="text" id="inEmail" placeholder="you@example.com" autocomplete="email" style="width:100%" value="' + h(state.email || '') + '"></p>' +
       '<h3>Which games</h3><div class="inline">' +
       '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
       '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
@@ -3706,8 +3539,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
   function relayAdopt() {
     if (!RELAY) return;
-    if (RELAY.stats && RELAY.stats.sb) feed.sb = RELAY.stats.sb;
-    if (RELAY.games) feed.games = RELAY.games;
+    // What arrives is outside data. A scoreboard without its index of teams would
+    // break every row that looks a team up, so a malformed one is left alone.
+    if (RELAY.stats && RELAY.stats.sb && RELAY.stats.sb.byTeam) feed.sb = RELAY.stats.sb;
+    if (RELAY.games && typeof RELAY.games === 'object') feed.games = RELAY.games;
     relayAdoptProj();
     feed.updatedAt = new Date(RELAY.asOf);
   }
@@ -3771,12 +3606,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
         state.seasonChosen = true;      // the matchup says which season it is; do not go and guess another
         BASE.meta = metaKey();
       }
-      // Opening the commissioner link on another device moves the role to it.
-      // This browser would still look like the commissioner while every save
-      // was refused, so say so the moment it happens.
-      if (MODE === 'commish' && bag.meta.ownerUid && bag.meta.ownerUid !== window.FFSYNC.state.uid) {
-        USURPED = true;
-      }
     }
     [0, 1].forEach(function (i) {
       if (!bag.sides[i]) return;
@@ -3800,22 +3629,31 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   // Join by link (#m=...) or by a typed code. Both spend the same key.
+  /** Make the card what this browser has logged in as. */
+  function applyRole(r) {
+    var was = MODE + '/' + MY_SIDE + '/' + RELAYME;
+    RELAYME = r.role === 'relay';
+    MODE = r.role === 'commish' ? 'commish' : (r.role === 'team' ? 'team' : 'view');
+    MY_SIDE = r.side >= 0 ? r.side : 0;
+    if (MODE !== 'commish') { KEYS = null; KEYSERR = ''; MLIST = null; }
+    // A browser that is no longer the commissioner has no business in his dialogs.
+    if (MODE !== 'commish') ['dlgSetup', 'dlgShare'].forEach(function (id) { var d = $(id); if (d && d.open) d.close(); });
+    if (was !== MODE + '/' + MY_SIDE + '/' + RELAYME) { builtMode = ''; RELAYERR = ''; }
+    applyMode();
+  }
   function syncJoin(h) {
     var S = window.FFSYNC;
-    return S.open(h.mid, h.who, h.key).then(function (r) {
-      // Strip the secret out of the address bar so a screenshot cannot leak it,
-      // but keep which side this is: that is what tells a return visit apart from
-      // the league's read-only link.
-      var tail = (r.role === 'team' && r.side >= 0) ? '&w=' + r.side : (r.role === 'commish' && h.who === 'owner' ? '&w=owner' : '');
-      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + h.mid + tail); } catch (e) {}
-      RELAYME = r.role === 'relay';
-      MODE = RELAYME ? 'view' : r.role;
-      MY_SIDE = r.side >= 0 ? r.side : 0;
+    return S.open(h.mid).then(function (r) {
+      // The address names the matchup and nothing else. Anything more on it is from the
+      // days when a link carried a key: take it off, and say what to do instead.
+      try { history.replaceState(null, '', location.pathname + location.search + '#m=' + h.mid); } catch (e) {}
+      if (h.old && r.role === 'view') SYNCMSG = 'Links no longer carry access. Tap Log in and enter the code the commissioner sent you.';
       SYNCON = true;
-      if (S.state.err) SYNCMSG = S.state.err;
+      LOGNOTE = S.state.note || '';
       BASE = { meta: null, sides: [null, null] }; LASTBAG = null;   // nothing of this matchup has been seen yet
+      applyRole(r);
       syncWatch(h.mid);
-      applyMode(); update();
+      update();
       return true;
     });
   }
@@ -3826,10 +3664,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   window.addEventListener('hashchange', function () {
     if (!window.FFSYNC || !window.FFSYNC.configured()) return;
     var h = window.FFSYNC.parseHash(location.hash);
-    if (!h) return;
-    var cur = window.FFSYNC.state.mid;
-    // A key means a fresh claim to spend; a different id means a different matchup.
-    if (h.key || h.mid !== cur) location.reload();
+    if (h && h.mid !== window.FFSYNC.state.mid) location.reload();
   });
 
   function syncBoot() {
@@ -3838,7 +3673,9 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     return S.start().then(function (ok) {
       if (!ok) { SYNCMSG = 'The league database could not be reached, so this card is working on its own.'; return false; }
       var h = S.parseHash(location.hash);
-      if (!h) return false;
+      // No matchup in the address: this is the commissioner's own card. Find out whether
+      // this browser is logged in, so Publish knows whether to ask for the password.
+      if (!h) return S.session('').then(function () { LOGNOTE = S.state.note || ''; return false; }, function () { return false; });
       return syncJoin(h).catch(function (e) {
         SYNCMSG = 'That link did not open a matchup: ' + (e && e.message || e);
         return false;
@@ -3846,27 +3683,79 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     });
   }
 
-  function syncPublish() {
+  // ---- logging in and out ----
+  var LOGNOTE = '';          // a login that has stopped working, said once at the top of the card
+  function openLogin() {
     var S = window.FFSYNC;
-    SYNCMSG = 'Publishing\u2026'; openShare();
+    var body = '<div class="pane login">' +
+      '<p class="help">' + (SYNCON
+        ? 'Finalists: type the code the commissioner sent you. It looks like <code>NFC-7KQ2M-N4PX3</code>; capitals and dashes do not matter. ' +
+          'The commissioner types the commissioner password.'
+        : 'Type the commissioner password.') + '</p>' +
+      '<p><input type="password" id="inLogin" autocomplete="current-password" autocapitalize="off" spellcheck="false" ' +
+      'aria-label="Code or password" placeholder="Code or password"></p>' +
+      '<p><label class="help"><input type="checkbox" id="inLoginShow"> Show what I type</label></p>' +
+      '<p class="inline"><button class="btn btn--main" id="btnLoginGo">Log in</button> <span id="loginMsg" class="help" role="status"></span></p></div>';
+    openSheet('Log in', SYNCON ? 'To change a lineup' : 'To publish a matchup', body);
+    var inp = $('inLogin'), msg = $('loginMsg');
+    function go() {
+      msg.textContent = 'Checking…'; $('btnLoginGo').disabled = true;
+      S.start().then(function (ok) {
+        if (!ok) throw new Error('The league database could not be reached. Check your connection and try again.');
+        return S.login(inp.value, SYNCON ? S.state.mid : '');
+      }).then(function (r) {
+        LOGNOTE = ''; SYNCMSG = '';
+        applyRole(r);
+        closeSheet(); update();
+        if (MODE === 'commish') refreshPlayers(false);
+        if (SYNCON && (MODE === 'commish' || RELAYME) && feed.sb) relayPublish();
+      }, function (e) {
+        msg.textContent = (e && e.message) || String(e);
+        var b = $('btnLoginGo'); if (b) b.disabled = false;
+        inp.focus(); inp.select();
+      });
+    }
+    $('btnLoginGo').addEventListener('click', go);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    $('inLoginShow').addEventListener('change', function (e) { inp.type = e.target.checked ? 'text' : 'password'; });
+    inp.focus();
+  }
+  function doLogout() {
+    var S = window.FFSYNC;
+    if (PREVIEW) endPreview();
+    clearTimeout(pushTimer);
+    S.logout(SYNCON ? S.state.mid : '').then(function (r) {
+      LOGNOTE = '';
+      if (!SYNCON) { update(); return; }            // the scratch card stays a scratch card
+      applyRole(r);
+      BASE = { meta: null, sides: [null, null] };     // whatever was unsent is gone with the login
+      if (LASTBAG) adopt(LASTBAG); else update();
+    });
+  }
+
+  function syncPublish(password) {
+    var S = window.FFSYNC;
+    SYNCMSG = 'Publishing…'; openShare();
     return S.start().then(function (ok) {
       if (!ok) throw new Error(S.state.err || 'could not sign in');
-      return S.create(state, S.setupKey());
+      if (S.state.commish) return;
+      return S.login(password, '').then(function (r) {
+        if (r.role !== 'commish') throw new Error('that is not the commissioner password');
+      }, function () { throw new Error('that is not the commissioner password'); });
+    }).then(function () {
+      return S.create(state);
     }).then(function (made) {
-      SYNCON = true;
+      SYNCON = true; MODE = 'commish'; RELAYME = false;
       BASE = { meta: metaKey(), sides: [sideKey(0), sideKey(1)] };   // exactly what was just written
-      SYNCLINKS = {
-        links: S.links(location.href, made.mid, made.keys),
-        codes: S.joinCodes(made.mid, made.keys)
-      };
-      SYNCMSG = '';
+      KEYS = made.keys; KEYSERR = '';
+      SYNCMSG = ''; LOGNOTE = '';
       try { history.replaceState(null, '', location.pathname + location.search + '#m=' + made.mid); } catch (e) {}
       syncWatch(made.mid);
       if (feed.sb) relayPublish();   // give the finalists kickoff times straight away
-      openShare();
+      update(); openShare();
     }).catch(function (e) {
       SYNCMSG = 'Could not publish: ' + (e && e.message || e);
-      openShare();
+      update(); openShare();
     });
   }
 
