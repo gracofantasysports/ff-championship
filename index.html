@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-build="41e680af">
+<html lang="en" data-build="ae0657e2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0033ab">
-<title>Championship Score Card</title>
+<title>Matchup Viewer</title>
 <style>
 @font-face{font-family:'GracoCond';src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{--blue:#0033ab;--lblue:#00a7d0;--green:#76bd23;--k50:#7f7f7f;--k30:#bfbfbf;--afc:#00a7d0;--nfc:#0033ab;--amber:#b07c00}
@@ -3306,7 +3306,7 @@ dialog.confirm{max-width:440px}
   }
   function applyMode() {
     benchDefault();
-    document.title = MODE === 'team' ? 'My championship lineup' : 'Championship Score Card';
+    document.title = 'Matchup Viewer';
   }
   // ------------------------------------------------------------ Access Codes
   function whenText(ms) { try { return new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
