@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="dee59366">
+<html lang="en" data-build="2b3ecbb1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -358,6 +358,14 @@ dialog.confirm{max-width:440px}
 @media (max-width:700px){.band .wk .wk__site{font-size:18px}}
 .bar[hidden]{display:none}
 @media (max-width:420px){.band .in{padding-left:12px;padding-right:12px}.band__r{gap:6px}.band .btn{padding:5px 8px;font-size:11.5px}}
+
+.ctltiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.ctltile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;background:#fff;border:1px solid #d6dbe3;color:var(--blue);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ctltile svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctltile:hover,.ctltile:focus-visible{background:#eef3fc;border-color:var(--blue)}
+.ctltile[aria-expanded=true]{background:#eef3fc;border-color:var(--blue)}
+.prevlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+#dlgCtl{max-width:min(560px,96vw)}
 
 </style>
 </head>
@@ -2585,30 +2593,36 @@ dialog.confirm{max-width:440px}
   }
 
   /** Everything that is the commissioner's to do, in one window. */
+  // Outline icons for the tiles in Commissioner Controls (24-unit grid, drawn in the tile's colour).
+  var CTL_ICON = {
+    rosters: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M16 7l3 3"/><path d="M14 9l2 2"/>',
+    publish: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>',
+    scoring: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+  };
+  function ctlTile(id, act, icon, label) {
+    return '<button class="ctltile" id="' + id + '" data-act="' + act + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + CTL_ICON[icon] + '</svg>' + label + '</button>';
+  }
+  /** Everything that is the commissioner's to do, in one window: the matchup's details, then four tiles. */
   function ctlHTML() {
     var drafting = HOSTED && !SYNCON;
-    return '<h3>This matchup</h3>' +
-      '<p class="ctlfld"><label for="inTitle">Matchup Description</label>' +
+    return '<p class="ctlfld"><label for="inTitle">Matchup Description</label>' +
       '<input type="text" id="inTitle" maxlength="60" value="' + h(state.title || '') + '" placeholder="e.g. Championship, Consolation"></p>' +
       '<div class="inline"><label>Season<select id="selYear" aria-label="Season"></select></label>' +
       '<label>Week<select id="selWeek" aria-label="NFL week"></select></label></div>' +
-      '<h3>Finalists and rosters</h3>' +
-      '<p class="inline"><button class="btn" id="btnSetup" data-act="setup">Set Up Rosters</button> ' +
-      '<span class="help">each finalist\u2019s name and title, and the player in every spot</span></p>' +
-      (syncReady() ? '<h3>' + (drafting ? 'Publish' : 'Codes') + '</h3>' +
-        '<p class="inline"><button class="btn btn--main" id="btnShare" data-act="share">' + (drafting ? 'Publish' : 'Codes') + '</button> ' +
-        '<span class="help">' + (drafting ? 'make this matchup official and put it on the list' : 'the code for each finalist and the spare machine, and pushing scores to the league') + '</span></p>' : '') +
-      '<h3>Scoring</h3>' +
-      '<p class="inline"><button class="btn" data-act="rulesEdit">Scoring Rules</button> ' +
-      '<span class="help">the points for each stat in this matchup</span></p>' +
-      '<h3>See it as someone else does</h3>' +
-      '<p class="inline"><select id="selPreview" aria-label="Preview the card as someone else sees it">' +
-      '<option value="commish">Choose\u2026</option>' +
-      '<option value="afc">' + h(sideLabel(0)) + ' (AFC)</option>' +
-      '<option value="nfc">' + h(sideLabel(1)) + ' (NFC)</option>' +
-      '<option value="view">The league</option></select> ' +
-      '<span class="help">nothing you do while looking is saved</span></p>';
+      '<div class="ctltiles">' +
+      ctlTile('btnSetup', 'setup', 'rosters', 'Set Up Rosters') +
+      (syncReady() ? ctlTile('btnShare', 'share', drafting ? 'publish' : 'key', drafting ? 'Publish' : 'Access Codes') : '') +
+      ctlTile('btnRulesEdit', 'rulesEdit', 'scoring', 'Scoring Rules') +
+      ctlTile('btnPreview', 'previewMenu', 'eye', 'Preview As…') +
+      '</div>' +
+      '<div class="prevlist" id="prevList" hidden>' +
+      '<button class="btn btn--ghost" data-act="preview" data-what="afc">' + (state.sides[0].manager ? h(state.sides[0].manager) + ' (AFC)' : 'AFC Finalist') + '</button>' +
+      '<button class="btn btn--ghost" data-act="preview" data-what="nfc">' + (state.sides[1].manager ? h(state.sides[1].manager) + ' (NFC)' : 'NFC Finalist') + '</button>' +
+      '<button class="btn btn--ghost" data-act="preview" data-what="view">The League</button></div>';
   }
+
   function openCtl() {
     $('ctlBody').innerHTML = ctlHTML();
     fillPeriodPickers();
@@ -3291,6 +3305,8 @@ dialog.confirm{max-width:440px}
     var act = el.getAttribute('data-act');
     if (act === 'refresh') refresh(true);
     else if (act === 'controls') openCtl();
+    else if (act === 'previewMenu') { var pl = $('prevList'); pl.hidden = !pl.hidden; el.setAttribute('aria-expanded', String(!pl.hidden)); }
+    else if (act === 'preview') { closeCtl(); startPreview(el.getAttribute('data-what')); }
     else if (act === 'rules') { closeCtl(); openRules(false); }
     else if (act === 'rulesEdit') { closeCtl(); BACKTOCTL = true; openRules(true); }
     else if (act === 'share' && HOSTED && !SYNCON) { closeCtl(); syncPublish(); }   // Publish: no second window, just do it
@@ -3321,8 +3337,7 @@ dialog.confirm{max-width:440px}
 
   // Season and week pickers live in the mode bar, which is redrawn when the mode changes.
   document.addEventListener('change', function (e) {
-    if (e.target.id === 'selPreview') { closeCtl(); startPreview(e.target.value); }
-    else if (e.target.id === 'inTitle') { state.title = e.target.value.trim().slice(0, 60); save(); update(); }
+    if (e.target.id === 'inTitle') { state.title = e.target.value.trim().slice(0, 60); save(); update(); }
     else if (e.target.id === 'selWeek') setPeriod(state.season, Number(e.target.value) || state.week);
     else if (e.target.id === 'selYear') setPeriod(Number(e.target.value) || state.season, state.week);
   });
@@ -3449,7 +3464,7 @@ dialog.confirm{max-width:440px}
   }
 
   function openShare() {
-    $('shareTitle').textContent = SYNCON ? 'Codes' : 'Publish';
+    $('shareTitle').textContent = SYNCON ? 'Access Codes' : 'Publish';
     if (SYNCON && MODE === 'commish' && !KEYS && !KEYSERR) loadKeys();
     $('shareBody').innerHTML = shareHTML();
     if (!$('dlgShare').open) $('dlgShare').showModal();
@@ -3925,7 +3940,7 @@ dialog.confirm{max-width:440px}
       syncWatch(made.mid);
       if (feed.sb) relayPublish();   // give the finalists kickoff times straight away
       update();
-      note('Matchup Published', 'It is on the list of matchups now. The finalists\u2019 codes are in Commissioner Controls \u2192 Codes.');
+      note('Matchup Published', 'It is on the list of matchups now. The finalists\u2019 codes are in Commissioner Controls \u2192 Access Codes.');
     }).catch(function (e) {
       update();
       note('Not Published', 'Could not publish: ' + (e && e.message || e));
