@@ -12,7 +12,7 @@ rules_version = '2';
 //   /matchups/{mid}/sides/{0|1}        one finalist's lineup
 //   /matchups/{mid}/feed/live          scores relayed to the league
 //   /matchups/{mid}/private/keys       { k_0, k_1, k_relay }  the finalists' codes and the
-//                                      spare machine's. Only the commissioner may read them.
+//                                      Score Relay's. Only the commissioner may read them.
 //   /matchups/{mid}/sessions/{uid}     a browser that has logged in with one of those codes
 //
 // Identity
@@ -33,8 +33,8 @@ rules_version = '2';
 // What this guarantees
 //   Someone who has not logged in can read every matchup and change nothing. A finalist's code lets
 //   him change the players in his own lineup and nothing else: not his opponent's, not his
-//   own name, not the week, the scoring, the relayed scores or the codes. The spare
-//   machine's code publishes scores and nothing else. That is enforced here, on Google's
+//   own name, not the week, the scoring, the relayed scores or the codes. The Score
+//   Relay's code publishes scores and nothing else. That is enforced here, on Google's
 //   side, not in the page.
 //
 // What it cannot do
@@ -154,7 +154,7 @@ service cloud.firestore {
         allow get: if true;
         allow list: if true;
         // The commissioner publishes them, and so may a machine logged in with the
-        // spare-machine code — a PC left open on a different network, so the league
+        // Score Relay code — a PC left open on a different network, so the league
         // still gets scores when the commissioner's own browser is shut or blocked.
         // That code buys nothing else.
         allow write: if isCommish() || hasRole(mid, 'relay');
@@ -179,19 +179,6 @@ service cloud.firestore {
           && request.resource.data.code == keyFor(mid, request.resource.data.role);
         allow delete: if (signedIn() && request.auth.uid == uid) || isCommish();
       }
-
-      // Left over from the links-and-keys scheme. Closed, except that the
-      // commissioner can clear them away when he deletes an old matchup.
-      match /claims/{who} {
-        allow read, create, update: if false;
-        allow delete: if isCommish();
-      }
-    }
-
-    // Also left over: one-shot proofs of the old setup passphrase.
-    match /tickets/{mid} {
-      allow read, create, update: if false;
-      allow delete: if isCommish();
     }
   }
 }
