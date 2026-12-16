@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="01fdc2b7">
+<html lang="en" data-build="c0f9dce8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -330,12 +330,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 .band .btn--solid{background:#fff;color:var(--blue);border-color:#fff}
 .band .btn--solid:hover,.band .btn--solid:focus{background:#e8eefc}
 @media(max-width:700px){
- /* logo and buttons on one line, the description centred beneath them */
- .band .in{grid-template-columns:1fr auto;row-gap:6px}
- .band .wk{grid-column:1 / -1;grid-row:2}
+ /* logo and badge, then the buttons, then the description, each on its own line */
+ .band .in{grid-template-columns:1fr;row-gap:8px}
+ .band__l{grid-row:1}
+ .band__r{grid-row:2;justify-self:stretch;justify-content:center;flex-wrap:wrap}
+ .band__r:empty{display:none}
+ .band .wk{grid-column:1 / -1;grid-row:3}
  .band .wk:empty{display:none}
- /* no room for the badge beside the buttons; the bar just below says the same thing */
- .band .tag{display:none}
  .band .btn{padding:5px 9px;font-size:12px}
 }
 @media (max-width:480px){
@@ -353,6 +354,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 dialog.confirm{max-width:440px}
 .scolh.conf--afc{background:var(--afc)}
 .scolh.conf--nfc{background:var(--nfc)}
+.band .wk .wk__site{font-size:22px;font-weight:700;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.82)}
+@media (max-width:700px){.band .wk .wk__site{font-size:18px}}
+.bar[hidden]{display:none}
+@media (max-width:420px){.band .in{padding-left:12px;padding-right:12px}.band__r{gap:6px}.band .btn{padding:5px 8px;font-size:11.5px}}
 
 </style>
 </head>
@@ -365,7 +370,7 @@ dialog.confirm{max-width:440px}
 
 <div class="wrap">
   <div class="gate" id="gate" hidden>
-    <div class="gate__head"><h1>Fantasy championship</h1><span class="gate__btns" id="gateBtns"></span></div>
+    <div class="gate__head"><h1>Select a Matchup</h1><span class="gate__btns" id="gateBtns"></span></div>
     <p id="gateMsg"></p>
     <div id="gateList"></div>
     <p class="help" id="gateNote"></p>
@@ -2557,24 +2562,12 @@ dialog.confirm{max-width:440px}
     render();
   }
 
-  function barHTML() {
-    if (MODE === 'commish') {
-      var drafting = HOSTED && !SYNCON;
-      return (drafting ? '<span class="who2">New matchup</span><span class="sub">Not published yet \u2014 only you can see it</span>'
-        : '<span class="who2">Commissioner</span><span class="sub">Both lineups editable, nothing locks</span>') +
-        '<span class="sp"><button class="btn" id="btnControls" data-act="controls">Commissioner Controls</button></span>';
-    }
-    if (MODE === 'team') {
-      return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
-        '<span class="sub">You can move your own players until each game kicks off</span>';
-    }
-    return '<span class="who2">League view</span><span class="sub">' +
-      (RELAYME ? 'Relaying scores to the league' : 'Read-only \u2014 log in to change a lineup') + '</span>';
-  }
+
   /** The top band, right-hand end: the way back to the list, and Log in or Log out. On every screen, for everyone. */
   function drawBand() {
     var el = $('bandBtns'), out = '';
     var S = window.FFSYNC ? window.FFSYNC.state : null;
+    if (MODE === 'commish' && !GATED) out += '<button class="btn" id="btnControls" data-act="controls">Commissioner Controls</button>';
     if (HOSTED && S && S.on && GATEMSG !== 'One moment…') {
       if (!GATED) out += '<button class="btn" id="btnHome" data-act="home">All Matchups</button>';
       out += (S.role !== 'view' || S.commish)
@@ -2707,7 +2700,7 @@ dialog.confirm{max-width:440px}
     if ($('gateList').innerHTML !== out) $('gateList').innerHTML = out;
     $('gateNote').innerHTML = (NEWBUILD ? '<button class="btn" data-act="newBuild">A Newer Version of This Page Is Available \u2014 Load It</button> ' : '') +
       (LOGNOTE ? h(LOGNOTE) + ' ' : '') + (BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '');
-    $('modeTag').textContent = ''; $('wkLabel').textContent = '';
+    $('modeTag').textContent = ''; $('wkLabel').innerHTML = '<span class="wk__site">Fantasy Football Matchup Viewer</span>';
     builtMode = '';
     drawAlert();
   }
@@ -2731,8 +2724,8 @@ dialog.confirm{max-width:440px}
     if (builtMode !== shape) {
       builtMode = shape;
       document.body.className = 'mode-' + MODE;      // GATED is false here, so there is no 'gated' class to keep
-      $('bar').className = 'bar' + (MODE === 'team' ? (MY_SIDE ? ' bar--nfc' : ' bar--afc') : '');
-      $('bar').innerHTML = barHTML();
+      // Who you are is the badge beside the logo, and the commissioner's button is in the top band: the bar is not used.
+      $('bar').hidden = true; $('bar').innerHTML = '';
       $('modeTag').textContent = MODE === 'commish' ? (HOSTED && !SYNCON ? 'New matchup' : 'Commissioner') : MODE === 'team' ? 'Finalist' : 'League view';
     }
     fillPeriodPickers();
@@ -2815,24 +2808,16 @@ dialog.confirm{max-width:440px}
 
     // --- gaps, notes, status
     var warn = $('warn');
-    warn.hidden = !gaps.length;
+    warn.hidden = true;
     var orphans = [];
     for (var os = 0; os < 2; os++) views[os].forEach(function (v) {
       if (v.kind !== 'DEF' && v.slot.name && !v.slot.team) orphans.push(v.slot.name + ' (' + (v.s ? 'NFC' : 'AFC') + ')');
     });
-    if (gaps.length && gaps.length <= 4) warn.textContent = 'Lineup incomplete — ' + gaps.join(', ') + (gaps.length > 1 ? ' spots are empty' : ' spot is empty');
-    else if (gaps.length) {
-      var afc = gaps.filter(function (g) { return g.indexOf('AFC') === 0; }).length, parts = [];
-      if (afc) parts.push(afc + ' AFC');
-      if (gaps.length - afc) parts.push((gaps.length - afc) + ' NFC');
-      warn.textContent = 'Lineup incomplete — ' + parts.join(' and ') + ' starting spots still empty';
-    }
     // A player with no team scores nothing and looks exactly like a quiet day, so it is said first.
     if (orphans.length) {
       warn.hidden = false;
       warn.textContent = 'No team set for ' + orphans.join(', ') + ' \u2014 ' + (orphans.length > 1 ? 'their' : 'his') +
-        ' stats cannot be found' + (MODE === 'commish' ? ' until you choose the team in Commissioner Controls \u2192 Set Up Rosters.' : '. The commissioner needs to set the team.') +
-        (gaps.length ? ' Also: ' + gaps.length + ' starting spot' + (gaps.length > 1 ? 's are' : ' is') + ' empty.' : '');
+        ' stats cannot be found' + (MODE === 'commish' ? ' until you choose the team in Commissioner Controls \u2192 Set Up Rosters.' : '. The commissioner needs to set the team.');
     }
     // Anything sync needs to tell the user outranks a lineup gap: it explains why
     // the screen is not what they expected.
