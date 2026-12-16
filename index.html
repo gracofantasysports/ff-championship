@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="9d581f2d">
+<html lang="en" data-build="01fdc2b7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -406,24 +406,24 @@ dialog.confirm{max-width:440px}
 
 <dialog id="dlgSetup" aria-labelledby="ttlSetup">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlSetup">Set up rosters</h2><button class="btn" data-f="clearAsk">Clear everything</button><button class="btn" data-close>Done</button></div>
+    <div class="dlg__head"><h2 id="ttlSetup">Set Up Rosters</h2><button class="btn" data-f="clearAsk">Clear Everything</button><button class="btn" data-close>Done</button></div>
     <div class="dlg__body" id="setupBody"></div>
   </div>
 </dialog>
 
 <dialog id="dlgClear" class="confirm" aria-labelledby="ttlClear">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlClear">Clear everything?</h2></div>
+    <div class="dlg__head"><h2 id="ttlClear">Clear Everything?</h2></div>
     <div class="dlg__body">
       <p>This empties both rosters: every player, both managers' names and their titles. It cannot be undone.</p>
-      <p class="inline"><button class="btn btn--warn" data-f="clearYes">Yes, clear everything</button> <button class="btn btn--ghost" data-f="clearNo">Keep it</button></p>
+      <p class="inline"><button class="btn btn--warn" data-f="clearYes">Yes, Clear Everything</button> <button class="btn btn--ghost" data-f="clearNo">Keep It</button></p>
     </div>
   </div>
 </dialog>
 
 <dialog id="dlgCtl" aria-labelledby="ttlCtl">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlCtl">Commissioner controls</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__head"><h2 id="ttlCtl">Commissioner Controls</h2><button class="btn" data-close>Done</button></div>
     <div class="dlg__body" id="ctlBody"></div>
   </div>
 </dialog>
@@ -437,9 +437,9 @@ dialog.confirm{max-width:440px}
 
 <dialog id="dlgRules" aria-labelledby="ttlRules">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlRules">Scoring</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__head"><h2 id="ttlRules">Scoring Rules</h2><button class="btn" data-close>Done</button></div>
     <div class="dlg__body" id="rulesBody"></div>
-    <div class="dlg__foot"><button class="btn" data-f="resetRules">Reset to the Yahoo league values</button></div>
+    <div class="dlg__foot"><button class="btn" data-f="resetRules">Reset to the Yahoo League Values</button></div>
   </div>
 </dialog>
 
@@ -2516,7 +2516,7 @@ dialog.confirm{max-width:440px}
     // This window only moves players who are already on the roster. Who is on the roster
     // is decided in one place, Set up rosters, so there is one way to get it wrong, not two.
     if (!opts.length) rows = '<div class="onone">Nobody else on this roster can play that spot.' +
-      (MODE === 'commish' ? ' To put a different player here, use Commissioner controls \u2192 Set up rosters.' : '') + '</div>';
+      (MODE === 'commish' ? ' To put a different player here, use Commissioner Controls \u2192 Set Up Rosters.' : '') + '</div>';
     if (n < STARTERS.length && hereFilled && !lockedSlot(s, n)) {
       rows += '<div class="ohead">Or</div><button class="opt opt--gap" data-act="bench">' +
         '<span class="obadge">BN</span><span class="oname">Move ' + h(labelAt(s, n)) + ' to the bench' +
@@ -2562,7 +2562,7 @@ dialog.confirm{max-width:440px}
       var drafting = HOSTED && !SYNCON;
       return (drafting ? '<span class="who2">New matchup</span><span class="sub">Not published yet \u2014 only you can see it</span>'
         : '<span class="who2">Commissioner</span><span class="sub">Both lineups editable, nothing locks</span>') +
-        '<span class="sp"><button class="btn" id="btnControls" data-act="controls">Commissioner controls</button></span>';
+        '<span class="sp"><button class="btn" id="btnControls" data-act="controls">Commissioner Controls</button></span>';
     }
     if (MODE === 'team') {
       return '<span class="who2">Your lineup · ' + (MY_SIDE ? 'NFC' : 'AFC') + '</span>' +
@@ -2576,10 +2576,10 @@ dialog.confirm{max-width:440px}
     var el = $('bandBtns'), out = '';
     var S = window.FFSYNC ? window.FFSYNC.state : null;
     if (HOSTED && S && S.on && GATEMSG !== 'One moment…') {
-      if (!GATED) out += '<button class="btn" id="btnHome" data-act="home">All matchups</button>';
+      if (!GATED) out += '<button class="btn" id="btnHome" data-act="home">All Matchups</button>';
       out += (S.role !== 'view' || S.commish)
-        ? '<button class="btn" id="btnLog" data-act="logout">Log out</button>'
-        : '<button class="btn btn--solid" id="btnLog" data-act="login">Log in</button>';
+        ? '<button class="btn" id="btnLog" data-act="logout">Log Out</button>'
+        : '<button class="btn btn--solid" id="btnLog" data-act="login">Log In</button>';
     }
     if (el.innerHTML !== out) el.innerHTML = out;
   }
@@ -2593,13 +2593,13 @@ dialog.confirm{max-width:440px}
       '<div class="inline"><label>Season<select id="selYear" aria-label="Season"></select></label>' +
       '<label>Week<select id="selWeek" aria-label="NFL week"></select></label></div>' +
       '<h3>Finalists and rosters</h3>' +
-      '<p class="inline"><button class="btn" id="btnSetup" data-act="setup">Set up rosters</button> ' +
+      '<p class="inline"><button class="btn" id="btnSetup" data-act="setup">Set Up Rosters</button> ' +
       '<span class="help">each finalist\u2019s name and title, and the player in every spot</span></p>' +
       (syncReady() ? '<h3>' + (drafting ? 'Publish' : 'Codes') + '</h3>' +
         '<p class="inline"><button class="btn btn--main" id="btnShare" data-act="share">' + (drafting ? 'Publish' : 'Codes') + '</button> ' +
         '<span class="help">' + (drafting ? 'make this matchup official and put it on the list' : 'the code for each finalist and the spare machine, and pushing scores to the league') + '</span></p>' : '') +
       '<h3>Scoring</h3>' +
-      '<p class="inline"><button class="btn" data-act="rulesEdit">Scoring rules</button> ' +
+      '<p class="inline"><button class="btn" data-act="rulesEdit">Scoring Rules</button> ' +
       '<span class="help">the points for each stat in this matchup</span></p>' +
       '<h3>See it as someone else does</h3>' +
       '<p class="inline"><select id="selPreview" aria-label="Preview the card as someone else sees it">' +
@@ -2682,7 +2682,7 @@ dialog.confirm{max-width:440px}
   function drawFront() {
     var S = window.FFSYNC, com = !!(S && S.state.commish), loading = GATEMSG === 'One moment…';
     $('gateMsg').textContent = GATEMSG; $('gateMsg').hidden = !GATEMSG;
-    $('gateBtns').innerHTML = !loading && S && S.state.on && com ? '<button class="btn" id="btnNew" data-act="new">New matchup</button>' : '';
+    $('gateBtns').innerHTML = !loading && S && S.state.on && com ? '<button class="btn" id="btnNew" data-act="new">New Matchup</button>' : '';
     var out = '';
     if (!loading && S && S.state.on) {
       var draft = com ? readDraft() : null;
@@ -2698,14 +2698,14 @@ dialog.confirm{max-width:440px}
         out += '<div class="mrow"><a href="#m=' + h(m.mid) + '" data-mid="' + h(m.mid) + '"><strong>' + h(versus(m.names)) + '</strong>' +
           '<span>' + (describe(m.title, m.week) ? h(describe(m.title, m.week)) + ' \u00b7 ' : '') + h(m.season) + ' \u00b7 Week ' + h(m.week) + '</span></a>' +
           (!com ? '' : FRONT.del === m.mid
-            ? '<button class="btn btn--warn" data-act="mdelyes" data-m="' + h(m.mid) + '">Delete for good</button>' +
-              '<button class="btn btn--ghost" data-act="mdelno">Keep it</button>'
+            ? '<button class="btn btn--warn" data-act="mdelyes" data-m="' + h(m.mid) + '">Delete for Good</button>' +
+              '<button class="btn btn--ghost" data-act="mdelno">Keep It</button>'
             : '<button class="btn btn--ghost" data-act="mdel" data-m="' + h(m.mid) + '">Delete</button>') + '</div>' +
           (com && FRONT.del === m.mid ? '<p class="help">Deleting removes its lineups, relayed scores and codes, and its link stops working at once. There is no undo.</p>' : '');
       });
     }
     if ($('gateList').innerHTML !== out) $('gateList').innerHTML = out;
-    $('gateNote').innerHTML = (NEWBUILD ? '<button class="btn" data-act="newBuild">A newer version of this page is available — load it</button> ' : '') +
+    $('gateNote').innerHTML = (NEWBUILD ? '<button class="btn" data-act="newBuild">A Newer Version of This Page Is Available \u2014 Load It</button> ' : '') +
       (LOGNOTE ? h(LOGNOTE) + ' ' : '') + (BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '');
     $('modeTag').textContent = ''; $('wkLabel').textContent = '';
     builtMode = '';
@@ -2831,7 +2831,7 @@ dialog.confirm{max-width:440px}
     if (orphans.length) {
       warn.hidden = false;
       warn.textContent = 'No team set for ' + orphans.join(', ') + ' \u2014 ' + (orphans.length > 1 ? 'their' : 'his') +
-        ' stats cannot be found' + (MODE === 'commish' ? ' until you choose the team in Commissioner controls \u2192 Set up rosters.' : '. The commissioner needs to set the team.') +
+        ' stats cannot be found' + (MODE === 'commish' ? ' until you choose the team in Commissioner Controls \u2192 Set Up Rosters.' : '. The commissioner needs to set the team.') +
         (gaps.length ? ' Also: ' + gaps.length + ' starting spot' + (gaps.length > 1 ? 's are' : ' is') + ' empty.' : '');
     }
     // Anything sync needs to tell the user outranks a lineup gap: it explains why
@@ -2913,7 +2913,7 @@ dialog.confirm{max-width:440px}
     if (PREVIEW) {
       notice += '<div class="notice notice--preview"><p><strong>Preview \u2014 this is what ' + h(previewLabel()) +
         ' sees.</strong> Nothing you do here is saved, and your own card is untouched. ' +
-        '<button class="btn btn--ghost" data-act="endPreview">Back to commissioner</button></p></div>';
+        '<button class="btn btn--ghost" data-act="endPreview">Back to Commissioner</button></p></div>';
     }
     if (RELAYERR && SYNCON && (MODE === 'commish' || RELAYME)) {
       notice += '<div class="notice notice--warn"><p><strong>Scores from this screen are not reaching the league.</strong> ' +
@@ -2924,10 +2924,10 @@ dialog.confirm{max-width:440px}
     }
     if (HOSTED && !SYNCON && MODE === 'commish' && window.FFSYNC.state.on) {
       notice += '<div class="notice"><p><strong>This matchup is not published yet.</strong> It is kept in this browser and only you can see it. ' +
-        'Everything is under Commissioner controls: set the description, season, week, finalists and rosters \u2014 or leave any of them for later \u2014 then press Publish there.</p></div>';
+        'Everything is under Commissioner Controls: set the description, season, week, finalists and rosters \u2014 or leave any of them for later \u2014 then press Publish there.</p></div>';
     }
     if (LOGNOTE) {
-      notice += '<div class="notice notice--warn"><p>' + h(LOGNOTE) + ' <button class="btn" data-act="login">Log in</button></p></div>';
+      notice += '<div class="notice notice--warn"><p>' + h(LOGNOTE) + ' <button class="btn" data-act="login">Log In</button></p></div>';
     }
     if (RELAYME) {
       notice += '<div class="notice"><p><strong>This screen is relaying scores to the league.</strong> ' +
@@ -2948,7 +2948,7 @@ dialog.confirm{max-width:440px}
     if (typed && (typed[0] || typed[1]) && MODE === 'commish') {
       notice += '<div class="notice"><p>Some stats on this card were typed in by hand. ' +
         [0, 1].filter(function (i) { return typed[i]; }).map(function (i) {
-          return '<button class="btn btn--ghost" data-act="clear" data-s="' + i + '">Clear typed-in stats for ' + h(sideLabel(i)) + '</button>';
+          return '<button class="btn btn--ghost" data-act="clear" data-s="' + i + '">Clear Typed-In Stats for ' + h(sideLabel(i)) + '</button>';
         }).join(' ') + '</p></div>';
     }
     if (feed.errors.length) {
@@ -2964,10 +2964,10 @@ dialog.confirm{max-width:440px}
     }
     if (NEWBUILD) {
       notice += '<div class="notice notice--warn"><p><strong>A newer version of this page has been published.</strong> ' +
-        'This screen is still running the old one. <button class="btn" data-act="newBuild">Load the new version</button></p></div>';
+        'This screen is still running the old one. <button class="btn" data-act="newBuild">Load the New Version</button></p></div>';
     }
     if (feed.now && feed.now.season !== state.season) {
-      notice += '<div class="notice"><p>This card is set to the ' + h(state.season) + ' season, week ' + h(state.week) + '. <button class="btn btn--ghost" data-act="gonow">Switch to ' + h(feed.now.season) + ', week ' + CHAMPIONSHIP_WEEK + '</button></p></div>';
+      notice += '<div class="notice"><p>This card is set to the ' + h(state.season) + ' season, week ' + h(state.week) + '. <button class="btn btn--ghost" data-act="gonow">Switch to ' + h(feed.now.season) + ', Week ' + CHAMPIONSHIP_WEEK + '</button></p></div>';
     }
     $('notice').innerHTML = notice;
   }
@@ -3300,8 +3300,8 @@ dialog.confirm{max-width:440px}
     if (act === 'refresh') refresh(true);
     else if (act === 'controls') openCtl();
     else if (act === 'rules') { closeCtl(); openRules(false); }
-    else if (act === 'rulesEdit') { closeCtl(); openRules(true); }
-    else if (act === 'share') { closeCtl(); openShare(); }
+    else if (act === 'rulesEdit') { closeCtl(); BACKTOCTL = true; openRules(true); }
+    else if (act === 'share') { BACKTOCTL = ctlOpen(); closeCtl(); openShare(); }
     else if (act === 'login') openLogin();
     else if (act === 'home') leaveTo('');
     else if (act === 'new') goNew();
@@ -3316,7 +3316,7 @@ dialog.confirm{max-width:440px}
     else if (act === 'logout') doLogout();
     else if (act === 'endPreview') endPreview();
     else if (act === 'newBuild') location.replace(location.pathname + '?v=' + encodeURIComponent(NEWBUILD) + location.hash);
-    else if (act === 'setup') { closeCtl(); openSetup(); }
+    else if (act === 'setup') { BACKTOCTL = ctlOpen(); closeCtl(); openSetup(); }
     else if (act === 'gonow' && feed.now) setPeriod(feed.now.season, CHAMPIONSHIP_WEEK);
     else if (act === 'clear') {
       var s = Number(el.getAttribute('data-s'));
@@ -3335,6 +3335,13 @@ dialog.confirm{max-width:440px}
   });
   // One window at a time: a tool opened from the commissioner's window takes its place.
   function closeCtl() { var d = $('dlgCtl'); if (d && d.open) d.close(); }
+  function ctlOpen() { var d = $('dlgCtl'); return !!(d && d.open); }
+  // A tool opened from Commissioner Controls goes back to it when closed.
+  var BACKTOCTL = false;
+  function backToCtl() {
+    var go = BACKTOCTL; BACKTOCTL = false;
+    if (go && MODE === 'commish' && !GATED && !['dlgSetup', 'dlgShare', 'dlgRules'].some(function (id) { return $(id).open; })) openCtl();
+  }
   function applyMode() {
     benchDefault();
     document.title = MODE === 'team' ? 'My championship lineup' : 'Championship Score Card';
@@ -3376,8 +3383,8 @@ dialog.confirm{max-width:440px}
       'AFC — ' + sideLabel(0) + '  (send to him only)' + nl + '  code: ' + C2.side0 + nl + nl +
       'NFC — ' + sideLabel(1) + '  (send to him only)' + nl + '  code: ' + C2.side1 + nl + nl +
       'Spare machine — keep private' + nl +
-      '  Open this matchup on a PC on a different network, log in with this code and leave it there.' + nl +
-      '  It publishes scores to the league and can change nothing.' + nl + '  code: ' + C2.relay + nl + nl +
+      '  Open this matchup on a PC on a different network and log in with this code. Leave the browser window open and live scores' + nl +
+      '  will be published to the league server as a fallback for users who are blocked from ESPN on their network.' + nl + '  code: ' + C2.relay + nl + nl +
       'On the page, tap Log in and type a code. The commissioner logs in the same way, with the commissioner password.' + nl;
   }
 
@@ -3412,13 +3419,13 @@ dialog.confirm{max-width:440px}
         ].forEach(function (r) {
           out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[2]) + '</strong> <span class="help">' + h(r[3]) + '</span></div>' +
             '<div class="lrow-b"><code class="lcode" data-code="' + r[1] + '">' + h(C2[r[1]]) + '</code>' +
-            '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy code</button>' +
-            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a message to send him</button>'
-              : '<button class="btn btn--ghost" data-f="relayNow">Push scores to the league now</button>') +
+            '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy Code</button>' +
+            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a Message to Send Him</button>'
+              : '<button class="btn btn--ghost" data-f="relayNow">Push Scores to the League Now</button>') +
             (NEWCODE === r[0]
-              ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace it</button>' +
-                '<button class="btn btn--ghost" data-f="newCodeNo">Keep it</button>'
-              : '<button class="btn btn--ghost" data-f="newCode" data-k="' + r[0] + '">New code</button>') +
+              ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace It</button>' +
+                '<button class="btn btn--ghost" data-f="newCodeNo">Keep It</button>'
+              : '<button class="btn btn--ghost" data-f="newCode" data-k="' + r[0] + '">New Code</button>') +
             '</div>' + (NEWCODE === r[0] ? '<p class="help">The old code stops working at once, on every device that used it. ' +
               'You will need to send the new one.</p>' : '') +
             (r[0] === 'relay' ? '<p class="help">While this page is open your scores are relayed to the league too, for anyone whose browser cannot reach ESPN; ' +
@@ -3426,7 +3433,7 @@ dialog.confirm{max-width:440px}
         });
         out += '<h3>Keep a copy</h3>' +
           '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allCodesText()) + '</textarea></p>' +
-          '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>';
+          '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy It All</button></p>';
       }
       return out;
     }
@@ -3442,8 +3449,8 @@ dialog.confirm{max-width:440px}
     if (!S.state.commish) return out + '<p class="warnbox">Publishing needs the league database, and this page could not reach it. Reload when you are back online, then log in.</p>';
     out += '<p><label class="help" for="inPubTitle">Description \u2014 what this matchup is called at the top of its screen and on the list:</label><br>' +
       '<input type="text" id="inPubTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="e.g. Championship, Consolation"></p>' +
-      '<p class="help">' + h(state.season) + ', week ' + h(state.week) + '. Change those in Commissioner controls.</p>' +
-      '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
+      '<p class="help">' + h(state.season) + ', week ' + h(state.week) + '. Change those in Commissioner Controls.</p>' +
+      '<p><button class="btn btn--main" data-f="publish">Publish This Matchup</button></p>';
     return out;
   }
 
@@ -3465,7 +3472,7 @@ dialog.confirm{max-width:440px}
     drawAlert();
   }
   function copyInto(btn, text, done) {
-    var fallback = function () { var t = $('outAll'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy it from the box below'; };
+    var fallback = function () { var t = $('outAll'); if (t) { t.value = text; t.select(); } btn.textContent = 'Copy It from the Box Below'; };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { var was = btn.textContent; btn.textContent = done; setTimeout(function () { btn.textContent = was; }, 1600); }, fallback);
     } else fallback();
@@ -3520,13 +3527,12 @@ dialog.confirm{max-width:440px}
       return out + '</div>';
     }).join('');
     return '<div class="setup">' + head + '</div>' +
-      '<div class="poolrow"><button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the player list</button>' +
+      '<div class="poolrow"><button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the Player List</button>' +
       '<span class="help" id="poolNote">' + h(poolText()) + '</span></div>' +
       '<div class="setup">' + lineups + '</div>';
   }
   function setupHTML() {
-    return rosterHTML() +
-      '<p class="help" style="margin-top:14px">Projections for games not yet played come from Sleeper\u2019s public projected stat lines, scored with this league\u2019s rules. They will not match Yahoo\u2019s projections exactly, and 4th-down stops are not projected.</p>';
+    return rosterHTML();
   }
   /** Empties both lineups, names and titles. Asked for twice: from the top of Set up rosters, then in its own window. */
   function clearAll() {
@@ -3555,7 +3561,8 @@ dialog.confirm{max-width:440px}
     if (t.getAttribute('data-f') === 'clearYes') clearAll();
     $('dlgClear').close();
   });
-  $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); });
+  $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); backToCtl(); });
+  $('dlgShare').addEventListener('close', function () { backToCtl(); });
 
   // ------------------------------------------------------------ scoring dialog (labels as Yahoo prints them)
   // [key, label, unit]. Points allowed is its own section: it is a tier ladder
@@ -3581,13 +3588,17 @@ dialog.confirm{max-width:440px}
       ['tier0', '0 points', 'pts'], ['tier1', '1-6', 'pts'], ['tier2', '7-13', 'pts'], ['tier3', '14-20', 'pts'],
       ['tier4', '21-27', 'pts'], ['tier5', '28-34', 'pts'], ['tier6', '35 or more', 'pts']]]
   ];
+  /** The line above the rules. It says they are Yahoo's only while they still are. */
+  function rulesIntro() {
+    var yahoo = canon(state.rules) === canon(C.DEFAULT_RULES);
+    if (RULESEDIT) return yahoo ? 'These match the league\u2019s Yahoo scoring settings. Change a value only if the league changes its rules.' : '';
+    return (yahoo ? 'The league\u2019s Yahoo scoring settings, for reference. ' : '') + (MODE === 'commish'
+      ? 'To change them, use Commissioner Controls \u2192 Scoring Rules.' : 'Only the commissioner can change these.');
+  }
   function rulesHTML() {
     // Everyone may read the scoring. Only the commissioner may change it, and only from Commissioner controls.
     var ro = !RULESEDIT;
-    var out = '<p class="rintro">' + (ro
-      ? 'The league\u2019s Yahoo scoring settings, for reference. ' + (MODE === 'commish'
-        ? 'To change them, use Commissioner controls \u2192 Scoring rules.' : 'Only the commissioner can change these.')
-      : 'These match the league\u2019s Yahoo scoring settings. Change a value only if the league changes its rules.') + '</p>';
+    var out = '<p class="rintro" id="rulesIntro">' + rulesIntro() + '</p>';
     RULE_GROUPS.forEach(function (g) {
       out += '<section class="rsec"><h3>' + h(g[0]) + '</h3>' +
         (g[1] ? '<p class="rnote">' + h(g[1]) + '</p>' : '') + '<div class="rrows">' +
@@ -3607,6 +3618,7 @@ dialog.confirm{max-width:440px}
   function openRules(edit) {
     RULESEDIT = !!edit && MODE === 'commish';
     $('rulesBody').innerHTML = rulesHTML();
+    var intro = $('rulesIntro'); if (intro) intro.hidden = !intro.textContent;
     var reset = document.querySelector('#dlgRules [data-f="resetRules"]');
     if (reset) reset.hidden = !RULESEDIT;
     if (!$('dlgRules').open) $('dlgRules').showModal();
@@ -3619,12 +3631,13 @@ dialog.confirm{max-width:440px}
     var tier = /^tier(\d)$/.exec(r);
     if (tier) state.rules.paTiers[Number(tier[1])] = v; else state.rules[r] = v;
     save();
+    var intro = $('rulesIntro'); if (intro) { intro.textContent = rulesIntro(); intro.hidden = !intro.textContent; }
   });
   $('dlgRules').addEventListener('click', function (e) {
     if (MODE !== 'commish' || !RULESEDIT) return;
     if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(C.DEFAULT_RULES); save(); openRules(true); }
   });
-  $('dlgRules').addEventListener('close', function () { RULESEDIT = false; update(); });
+  $('dlgRules').addEventListener('close', function () { RULESEDIT = false; update(); backToCtl(); });
 
 
   // ------------------------------------------------------------ live sync
@@ -3856,8 +3869,8 @@ dialog.confirm{max-width:440px}
       '<p><input type="password" id="inLogin" autocomplete="current-password" autocapitalize="off" spellcheck="false" ' +
       'aria-label="Code or password" placeholder="Code or password"></p>' +
       '<p><label class="help"><input type="checkbox" id="inLoginShow"> Show what I type</label></p>' +
-      '<p class="inline"><button class="btn btn--main" id="btnLoginGo">Log in</button> <span id="loginMsg" class="help" role="status"></span></p></div>';
-    openSheet('Log in', opts.need === 'commish' ? 'To start a new matchup' : SYNCON ? 'To change a lineup' : 'As commissioner', body);
+      '<p class="inline"><button class="btn btn--main" id="btnLoginGo">Log In</button> <span id="loginMsg" class="help" role="status"></span></p></div>';
+    openSheet('Log In', opts.need === 'commish' ? 'To start a new matchup' : SYNCON ? 'To change a lineup' : 'As commissioner', body);
     var inp = $('inLogin'), msg = $('loginMsg');
     function go() {
       msg.textContent = 'Checking…'; $('btnLoginGo').disabled = true;
