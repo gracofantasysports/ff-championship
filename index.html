@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="c0f9dce8">
+<html lang="en" data-build="dee59366">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -423,6 +423,13 @@ dialog.confirm{max-width:440px}
       <p>This empties both rosters: every player, both managers' names and their titles. It cannot be undone.</p>
       <p class="inline"><button class="btn btn--warn" data-f="clearYes">Yes, Clear Everything</button> <button class="btn btn--ghost" data-f="clearNo">Keep It</button></p>
     </div>
+  </div>
+</dialog>
+
+<dialog id="dlgNote" class="confirm" aria-labelledby="ttlNote">
+  <div class="dlg">
+    <div class="dlg__head"><h2 id="ttlNote"></h2></div>
+    <div class="dlg__body"><p id="noteText" role="status"></p><p class="inline"><button class="btn btn--main" id="btnNoteOk" data-close>OK</button></p></div>
   </div>
 </dialog>
 
@@ -3286,6 +3293,7 @@ dialog.confirm{max-width:440px}
     else if (act === 'controls') openCtl();
     else if (act === 'rules') { closeCtl(); openRules(false); }
     else if (act === 'rulesEdit') { closeCtl(); BACKTOCTL = true; openRules(true); }
+    else if (act === 'share' && HOSTED && !SYNCON) { closeCtl(); syncPublish(); }   // Publish: no second window, just do it
     else if (act === 'share') { BACKTOCTL = ctlOpen(); closeCtl(); openShare(); }
     else if (act === 'login') openLogin();
     else if (act === 'home') leaveTo('');
@@ -3427,15 +3435,6 @@ dialog.confirm{max-width:440px}
       return out + '<p class="help">This card is live. Everyone who opens this matchup sees the same lineups, and they update as they change.</p>';
     }
 
-    // A matchup being set up.
-    out += '<h3>Publish this matchup</h3>' +
-      '<p class="help">Publishing makes it official: it goes on the list of matchups for everyone to see, and you get a code ' +
-      'for each finalist and one for a spare machine. Anything left empty can be filled in afterwards.</p>';
-    if (!S.state.commish) return out + '<p class="warnbox">Publishing needs the league database, and this page could not reach it. Reload when you are back online, then log in.</p>';
-    out += '<p><label class="help" for="inPubTitle">Description \u2014 what this matchup is called at the top of its screen and on the list:</label><br>' +
-      '<input type="text" id="inPubTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="e.g. Championship, Consolation"></p>' +
-      '<p class="help">' + h(state.season) + ', week ' + h(state.week) + '. Change those in Commissioner Controls.</p>' +
-      '<p><button class="btn btn--main" data-f="publish">Publish This Matchup</button></p>';
     return out;
   }
 
@@ -3465,8 +3464,7 @@ dialog.confirm{max-width:440px}
   $('dlgShare').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f'), S = window.FFSYNC;
-    if (f === 'publish') { if ($('inPubTitle')) state.title = $('inPubTitle').value.trim().slice(0, 60); save(); syncPublish(); }
-    else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
+    if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
     else if (f === 'copyCodeOne' && KEYS) copyInto(t, S.codes(KEYS)[t.getAttribute('data-k')], 'Copied');
     else if (f === 'copyInvite' && KEYS) copyInto(t, inviteText(Number(t.getAttribute('data-i'))), 'Copied');
     else if (f === 'copyAll') copyInto(t, allCodesText(), 'Copied');
@@ -3901,9 +3899,16 @@ dialog.confirm{max-width:440px}
     });
   }
 
+  /** A small window with a message and OK. busy: no OK yet (something is still happening). */
+  function note(title, text, busy) {
+    $('ttlNote').textContent = title; $('noteText').textContent = text;
+    $('btnNoteOk').hidden = !!busy;
+    var d = $('dlgNote'); if (!d.open) d.showModal();
+    if (!busy) $('btnNoteOk').focus();
+  }
   function syncPublish() {
     var S = window.FFSYNC;
-    SYNCMSG = 'Publishing\u2026'; openShare();
+    note('Publishing\u2026', 'One moment.', true);
     return S.start().then(function (ok) {
       if (!ok) throw new Error(S.state.err || 'could not sign in');
       if (!S.state.commish) throw new Error('log in as the commissioner first');
@@ -3919,10 +3924,11 @@ dialog.confirm{max-width:440px}
       try { history.replaceState(null, '', location.pathname + location.search + '#m=' + made.mid); } catch (e) {}
       syncWatch(made.mid);
       if (feed.sb) relayPublish();   // give the finalists kickoff times straight away
-      update(); openShare();
+      update();
+      note('Matchup Published', 'It is on the list of matchups now. The finalists\u2019 codes are in Commissioner Controls \u2192 Codes.');
     }).catch(function (e) {
-      SYNCMSG = 'Could not publish: ' + (e && e.message || e);
-      update(); openShare();
+      update();
+      note('Not Published', 'Could not publish: ' + (e && e.message || e));
     });
   }
 
