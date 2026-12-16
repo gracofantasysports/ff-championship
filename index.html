@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="1420108b">
+<html lang="en" data-build="448ce405">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,7 +137,10 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 
 .foot{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 18px;justify-content:space-between;align-items:center}
 .key{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12.5px}
-.key__btn{margin-left:10px}
+.key{align-items:flex-end}
+.key .keyt{line-height:31px}
+.key .pill{line-height:21px;box-sizing:border-box;height:31px}
+.key__btn{margin-left:10px;height:31px;box-sizing:border-box}
 #ctlBody .inline{gap:8px 22px}
 #ctlBody .inline label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 #ctlBody #inTitle{margin-top:4px}
@@ -334,6 +337,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
  /* no room for the badge beside the buttons; the bar just below says the same thing */
  .band .tag{display:none}
  .band .btn{padding:5px 9px;font-size:12px}
+}
+@media (max-width:480px){
+ .key{gap:8px;flex-wrap:nowrap}
+ .key .pill{min-width:50px;padding:5px 6px;font-size:15px}
+ .key__btn{margin-left:2px;padding:7px 9px}
 }
 
 </style>
@@ -2568,11 +2576,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<h3>Finalists and rosters</h3>' +
       '<p class="inline"><button class="btn" id="btnSetup" data-act="setup">Set up rosters</button> ' +
       '<span class="help">each finalist\u2019s name and title, and the player in every spot</span></p>' +
-      (syncReady() ? '<h3>' + (drafting ? 'Publish' : 'Link and codes') + '</h3>' +
-        '<p class="inline"><button class="btn btn--main" id="btnShare" data-act="share">' + (drafting ? 'Publish' : 'Link and codes') + '</button> ' +
-        '<span class="help">' + (drafting ? 'make this matchup official and put it on the list' : 'the link for the league, and the code for each finalist and the spare machine') + '</span></p>' : '') +
+      (syncReady() ? '<h3>' + (drafting ? 'Publish' : 'Codes') + '</h3>' +
+        '<p class="inline"><button class="btn btn--main" id="btnShare" data-act="share">' + (drafting ? 'Publish' : 'Codes') + '</button> ' +
+        '<span class="help">' + (drafting ? 'make this matchup official and put it on the list' : 'the code for each finalist and the spare machine, and pushing scores to the league') + '</span></p>' : '') +
       '<h3>Scoring</h3>' +
-      '<p class="inline"><button class="btn" data-act="rules">Scoring rules</button> ' +
+      '<p class="inline"><button class="btn" data-act="rulesEdit">Scoring rules</button> ' +
       '<span class="help">the points for each stat in this matchup</span></p>' +
       '<h3>See it as someone else does</h3>' +
       '<p class="inline"><select id="selPreview" aria-label="Preview the card as someone else sees it">' +
@@ -2661,7 +2669,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       var draft = com ? readDraft() : null;
       if (draft && hasContent(draft)) {
         out += '<div class="mrow mrow--draft"><a href="#new"><strong>' + h(versus(draft.sides.map(function (x) { return x.manager; }))) + '</strong>' +
-          '<span>' + (describe(draft.title, draft.week) ? h(describe(draft.title, draft.week)) + ' \u00b7 ' : '') + h(draft.season) + ' \u00b7 Week ' + h(draft.week) + ' \u00b7 not published yet — only you can see this. Continue setting it up</span></a>' +
+          '<span>' + (describe(draft.title, draft.week) ? h(describe(draft.title, draft.week)) + ' \u00b7 ' : '') + h(draft.season) + ' \u00b7 Week ' + h(draft.week) + ' \u00b7 not published yet — only you can see this. Click to carry on setting it up; New matchup starts a blank one in its place.</span></a>' +
           '<button class="btn btn--ghost" data-act="draftDrop">Discard</button></div>';
       }
       if (FRONT.err) out += '<p class="warnbox">The list of matchups could not be loaded: ' + h(FRONT.err) + '</p>';
@@ -2688,9 +2696,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function goNew() {
     var S = window.FFSYNC;
     if (!S.state.commish) { openLogin({ need: 'commish', then: goNew }); return; }
-    // A blank card - unless one was started earlier and never published, which is picked
-    // up where it was left (it can be emptied from there).
-    if (!hasContent(readDraft())) { try { localStorage.setItem(STORE, JSON.stringify(freshState())); } catch (e) { /* storage unavailable */ } }
+    // Always a blank card. One started earlier and never published is picked up from its own row on the list.
+    try { localStorage.setItem(STORE, JSON.stringify(freshState())); } catch (e) { /* storage unavailable */ }
     leaveTo('#new');
   }
 
@@ -2898,8 +2905,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     }
     if (HOSTED && !SYNCON && MODE === 'commish' && window.FFSYNC.state.on) {
       notice += '<div class="notice"><p><strong>This matchup is not published yet.</strong> It is kept in this browser and only you can see it. ' +
-        'Everything is under Commissioner controls: set the description, season, week, finalists and rosters \u2014 or leave any of them for later \u2014 then press Publish there. ' +
-        '<button class="btn btn--ghost" data-act="draftBlank">Start again from blank</button></p></div>';
+        'Everything is under Commissioner controls: set the description, season, week, finalists and rosters \u2014 or leave any of them for later \u2014 then press Publish there.</p></div>';
     }
     if (LOGNOTE) {
       notice += '<div class="notice notice--warn"><p>' + h(LOGNOTE) + ' <button class="btn" data-act="login">Log in</button></p></div>';
@@ -3274,13 +3280,13 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var act = el.getAttribute('data-act');
     if (act === 'refresh') refresh(true);
     else if (act === 'controls') openCtl();
-    else if (act === 'rules') { closeCtl(); openRules(); }
+    else if (act === 'rules') { closeCtl(); openRules(false); }
+    else if (act === 'rulesEdit') { closeCtl(); openRules(true); }
     else if (act === 'share') { closeCtl(); openShare(); }
     else if (act === 'login') openLogin();
     else if (act === 'home') leaveTo('');
     else if (act === 'new') goNew();
     else if (act === 'draftDrop') { dropDraft(); update(); }
-    else if (act === 'draftBlank') { state = freshState(); save(); build(); refresh(true); }
     else if (act === 'mdel') { FRONT.del = el.getAttribute('data-m'); update(); }
     else if (act === 'mdelno') { FRONT.del = ''; update(); }
     else if (act === 'mdelyes') {
@@ -3326,26 +3332,32 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
   function sideLabel(i) { return state.sides[i].manager || (i ? 'the second finalist' : 'the first finalist'); }
 
-  function leagueLink() { return window.FFSYNC.leagueLink(location.href, window.FFSYNC.state.mid); }
-  /** What to send one finalist: the link, his code, and what to do with them. */
+  /** The site's own address: it opens on the list of matchups, which is the way in for everybody. */
+  function siteLink() { return String(location.href).split('#')[0]; }
+  /** How this matchup appears on the list, so a finalist knows which row to click. */
+  function listName() {
+    var d = describe(state.title, state.week);
+    return versus(state.sides.map(function (x) { return x.manager; })) + ' (' + (d ? d + ', ' : '') + state.season + ' week ' + state.week + ')';
+  }
+  /** What to send one finalist: the site, which matchup to open, his code, and what to do with them. */
   function inviteText(i) {
     var C2 = window.FFSYNC.codes(KEYS);
-    return (state.sides[i].manager ? state.sides[i].manager + ' — your' : 'Your') + ' championship lineup:\n' +
-      leagueLink() + '\n\n' +
-      'Tap Log in and enter this code: ' + C2['side' + i] + '\n\n' +
+    return (state.sides[i].manager ? state.sides[i].manager + ' — your' : 'Your') + ' lineup:\n' +
+      siteLink() + '\n\n' +
+      'Click ' + listName() + ' on the list, tap Log in and enter this code: ' + C2['side' + i] + '\n\n' +
       'You can move your own players until each one’s game kicks off. It saves itself. ' +
       'The code works on any phone or computer; keep it to yourself.';
   }
-  // The link and every code as one plain block, for the commissioner's own notes.
+  // Every code as one plain block, for the commissioner's own notes.
   function allCodesText() {
     if (!KEYS) return '';
     var C2 = window.FFSYNC.codes(KEYS), nl = '\n';
     return 'Graco fantasy ' + (describe(state.title, state.week) || 'matchup') + ' \u2014 ' + state.season + ' week ' + state.week + nl + nl +
-      'The link — the same one for everybody' + nl + '  ' + leagueLink() + nl + nl +
+      'The site — ' + siteLink() + nl + '  then click ' + listName() + ' on the list' + nl + nl +
       'AFC — ' + sideLabel(0) + '  (send to him only)' + nl + '  code: ' + C2.side0 + nl + nl +
       'NFC — ' + sideLabel(1) + '  (send to him only)' + nl + '  code: ' + C2.side1 + nl + nl +
       'Spare machine — keep private' + nl +
-      '  Open the link on a PC on a different network, log in with this code and leave it there.' + nl +
+      '  Open this matchup on a PC on a different network, log in with this code and leave it there.' + nl +
       '  It publishes scores to the league and can change nothing.' + nl + '  code: ' + C2.relay + nl + nl +
       'On the page, tap Log in and type a code. The commissioner logs in the same way, with the commissioner password.' + nl;
   }
@@ -3367,18 +3379,12 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     if (SYNCMSG) out += '<p class="warnbox">' + h(SYNCMSG) + '</p>';
 
     if (SYNCON && MODE === 'commish') {
-      out += '<h3>The link</h3>' +
-        '<p class="help">One link for everybody: the league, both finalists and you. It can go out straight away. ' +
-        'It is live — it shows the lineups as they are when someone opens it and keeps updating while they watch. ' +
-        'On its own it changes nothing.</p>' +
-        '<div class="lrow"><div class="lrow-b"><input type="text" id="outLeague" readonly value="' + h(leagueLink()) + '" onclick="this.select()">' +
-        '<button class="btn btn--ghost" data-f="copyLeague">Copy link</button></div></div>' +
-        '<h3>The codes</h3>';
+      out += '<h3>The codes</h3>';
       if (!KEYS) {
         out += '<p class="help">' + h(KEYSERR || 'Fetching the codes…') + '</p>';
       } else {
         var C2 = S.codes(KEYS);
-        out += '<p class="help">A finalist opens the link, taps <strong>Log in</strong> and types his code. That lets him move his own ' +
+        out += '<p class="help">A finalist opens the site, clicks this matchup on the list, taps <strong>Log in</strong> and types his code. That lets him move his own ' +
           'players, from any phone or computer, and nothing else. Send each code to its finalist only. ' +
           'They stay here: you can come back and read them again at any time.</p>';
         [['0', 'side0', sideLabel(0) + ' — AFC', 'edits the AFC lineup'],
@@ -3388,31 +3394,26 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
           out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[2]) + '</strong> <span class="help">' + h(r[3]) + '</span></div>' +
             '<div class="lrow-b"><code class="lcode" data-code="' + r[1] + '">' + h(C2[r[1]]) + '</code>' +
             '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy code</button>' +
-            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a message to send him</button>' : '') +
+            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a message to send him</button>'
+              : '<button class="btn btn--ghost" data-f="relayNow">Push scores to the league now</button>') +
             (NEWCODE === r[0]
               ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace it</button>' +
                 '<button class="btn btn--ghost" data-f="newCodeNo">Keep it</button>'
               : '<button class="btn btn--ghost" data-f="newCode" data-k="' + r[0] + '">New code</button>') +
             '</div>' + (NEWCODE === r[0] ? '<p class="help">The old code stops working at once, on every device that used it. ' +
-              'You will need to send the new one.</p>' : '') + '</div>';
+              'You will need to send the new one.</p>' : '') +
+            (r[0] === 'relay' ? '<p class="help">While this page is open your scores are relayed to the league too, for anyone whose browser cannot reach ESPN; ' +
+              'the button sends them this moment. ' + (RELAY && RELAY.asOf ? 'Last pushed ' + h(relayAge()) + '.' : 'Not pushed yet.') + '</p>' : '') + '</div>';
         });
         out += '<h3>Keep a copy</h3>' +
           '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allCodesText()) + '</textarea></p>' +
-          '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>' +
-          '<p><label class="help" for="inMailTo">Or send it to yourself:</label><br>' +
-          '<input type="text" id="inMailTo" placeholder="you@example.com" style="width:100%" value="' + h(state.email || '') + '"></p>' +
-          '<p class="inline"><button class="btn" data-f="mailAll">Email these to me</button> ' +
-          '<span class="help">opens your mail app with it written in</span></p>';
+          '<p class="inline"><button class="btn btn--main" data-f="copyAll">Copy it all</button></p>';
       }
-      out += '<h3>Scores for the league</h3>' +
-        '<p class="help">While this page is open your scores are relayed to the league, for anyone whose browser cannot reach ESPN.</p>' +
-        '<p><button class="btn" data-f="relayNow">Push scores to the league now</button> ' +
-        '<span class="help">' + (RELAY && RELAY.asOf ? 'last pushed ' + h(relayAge()) : 'not pushed yet') + '</span></p>';
       return out;
     }
 
     if (SYNCON) {
-      return out + '<p class="help">This card is live. Everyone with the link sees the same lineups, and they update as they change.</p>';
+      return out + '<p class="help">This card is live. Everyone who opens this matchup sees the same lineups, and they update as they change.</p>';
     }
 
     // A matchup being set up.
@@ -3438,7 +3439,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   }
 
   function openShare() {
-    $('shareTitle').textContent = SYNCON ? 'Link and codes' : 'Publish';
+    $('shareTitle').textContent = SYNCON ? 'Codes' : 'Publish';
     if (SYNCON && MODE === 'commish' && !KEYS && !KEYSERR) loadKeys();
     $('shareBody').innerHTML = shareHTML();
     if (!$('dlgShare').open) $('dlgShare').showModal();
@@ -3455,7 +3456,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     var f = t.getAttribute('data-f'), S = window.FFSYNC;
     if (f === 'publish') { if ($('inPubTitle')) state.title = $('inPubTitle').value.trim().slice(0, 60); save(); syncPublish(); }
     else if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
-    else if (f === 'copyLeague') copyInto(t, leagueLink(), 'Copied');
     else if (f === 'copyCodeOne' && KEYS) copyInto(t, S.codes(KEYS)[t.getAttribute('data-k')], 'Copied');
     else if (f === 'copyInvite' && KEYS) copyInto(t, inviteText(Number(t.getAttribute('data-i'))), 'Copied');
     else if (f === 'copyAll') copyInto(t, allCodesText(), 'Copied');
@@ -3465,14 +3465,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       t.disabled = true; t.textContent = 'Replacing…';
       S.newCode(S.state.mid, t.getAttribute('data-k')).then(function (k) { KEYS = k; NEWCODE = ''; openShare(); },
         function (err) { NEWCODE = ''; KEYSERR = ''; SYNCMSG = 'That code could not be replaced: ' + (err && err.message || err); openShare(); });
-    }
-    else if (f === 'mailAll') {
-      var to = ($('inMailTo') || {}).value || '';
-      to = String(to).trim();
-      if (!to) { t.textContent = 'Enter an address first'; setTimeout(function () { t.textContent = 'Email these to me'; }, 1800); return; }
-      location.href = 'mailto:' + encodeURIComponent(to) +
-        '?subject=' + encodeURIComponent('Championship link and codes — ' + state.season + ' week ' + state.week) +
-        '&body=' + encodeURIComponent(allCodesText());
     }
   });
 
@@ -3512,9 +3504,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     return '<h3>Rosters</h3>' + rosterHTML() +
       '<p class="help">Type a name and the player list fills in his team. Empty a box to clear that spot. For a defence, type the team.</p>' +
       '<div class="inline" style="margin-top:8px"><button class="btn btn--ghost" data-f="blank">Clear everything</button></div>' +
-      '<h3>Your email address</h3>' +
-      '<p class="help">Only used to fill in the address when you email yourself the link and codes.</p>' +
-      '<p><input type="text" id="inEmail" placeholder="you@example.com" autocomplete="email" style="width:100%" value="' + h(state.email || '') + '"></p>' +
       '<h3>Which games</h3><div class="inline">' +
       '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
       '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
@@ -3559,7 +3548,6 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     $('dlgSetup').close();
   });
   $('dlgSetup').addEventListener('change', function (e) {
-    if (e.target.id === 'inEmail') { state.email = String(e.target.value || '').trim(); save(); }
   });
   $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); });
 
@@ -3588,10 +3576,11 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       ['tier4', '21-27', 'pts'], ['tier5', '28-34', 'pts'], ['tier6', '35 or more', 'pts']]]
   ];
   function rulesHTML() {
-    // Everyone may read the scoring. Only the commissioner may change it.
-    var ro = MODE !== 'commish';
+    // Everyone may read the scoring. Only the commissioner may change it, and only from Commissioner controls.
+    var ro = !RULESEDIT;
     var out = '<p class="rintro">' + (ro
-      ? 'The league\u2019s Yahoo scoring settings, for reference. Only the commissioner can change these.'
+      ? 'The league\u2019s Yahoo scoring settings, for reference. ' + (MODE === 'commish'
+        ? 'To change them, use Commissioner controls \u2192 Scoring rules.' : 'Only the commissioner can change these.')
       : 'These match the league\u2019s Yahoo scoring settings. Change a value only if the league changes its rules.') + '</p>';
     RULE_GROUPS.forEach(function (g) {
       out += '<section class="rsec"><h3>' + h(g[0]) + '</h3>' +
@@ -3607,15 +3596,18 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     });
     return out;
   }
-  function openRules() {
+  // Whether the scoring window is open for changes: only when the commissioner opened it from his controls.
+  var RULESEDIT = false;
+  function openRules(edit) {
+    RULESEDIT = !!edit && MODE === 'commish';
     $('rulesBody').innerHTML = rulesHTML();
     var reset = document.querySelector('#dlgRules [data-f="resetRules"]');
-    if (reset) reset.hidden = MODE !== 'commish';
+    if (reset) reset.hidden = !RULESEDIT;
     if (!$('dlgRules').open) $('dlgRules').showModal();
     drawAlert();
   }
   $('dlgRules').addEventListener('change', function (e) {
-    if (MODE !== 'commish') return;
+    if (MODE !== 'commish' || !RULESEDIT) return;
     var t = e.target, v = Number(t.value), r = t.getAttribute('data-rule');
     if (!r || !isFinite(v) || t.value.trim() === '') return;
     var tier = /^tier(\d)$/.exec(r);
@@ -3623,10 +3615,10 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
     save();
   });
   $('dlgRules').addEventListener('click', function (e) {
-    if (MODE !== 'commish') return;
-    if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(C.DEFAULT_RULES); save(); openRules(); }
+    if (MODE !== 'commish' || !RULESEDIT) return;
+    if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(C.DEFAULT_RULES); save(); openRules(true); }
   });
-  $('dlgRules').addEventListener('close', function () { update(); });
+  $('dlgRules').addEventListener('close', function () { RULESEDIT = false; update(); });
 
 
   // ------------------------------------------------------------ live sync
