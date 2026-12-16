@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="f6315891">
+<html lang="en" data-build="57e1cfd0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -370,6 +370,22 @@ dialog.confirm{max-width:440px}
 [hidden]{display:none!important}
 .gatefoot{display:none;text-align:right;margin-top:12px}
 .gated .gatefoot{display:block}
+
+.lbtn-mid{min-width:200px}
+.lnhead{display:none}
+@media(max-width:860px){
+ .lnhead{display:block;margin:18px 0 4px}
+ .lncol{border-left:4px solid;padding-left:10px}
+ .lncol--afc{border-color:var(--afc)}
+ .lncol--nfc{border-color:var(--nfc)}
+}
+@media(max-width:700px){
+ .lrow-b{flex-wrap:wrap}
+ .lrow-b .lcode{flex:1 1 100%}
+ .lrow-b .btn{flex:1 1 auto}
+ .lbtn-mid{min-width:0}
+}
+@media(max-width:480px){.dlg__head h2{font-size:16px}.dlg__head .btn{white-space:nowrap;padding:6px 10px}}
 
 </style>
 </head>
@@ -2884,6 +2900,7 @@ dialog.confirm{max-width:440px}
   function syncSetup() {
     var dlg = $('dlgSetup');
     if (!dlg || !dlg.open) return;
+    [0, 1].forEach(function (k) { var lh = dlg.querySelector('[data-lnhead="' + k + '"]'); if (lh && lh.innerHTML !== lnHead(k)) lh.innerHTML = lnHead(k); });
     Array.prototype.forEach.call($('setupBody').querySelectorAll('[data-s]'), function (el) {
       var si = Number(el.getAttribute('data-s')), f = el.getAttribute('data-f');
       if (f === 'manager') return setVal(el, state.sides[si].manager);
@@ -3250,7 +3267,7 @@ dialog.confirm{max-width:440px}
   // ------------------------------------------------------------ editing
   function onEdit(e) {
     var t = e.target, s = Number(t.getAttribute('data-s')), f = t.getAttribute('data-f'), k = t.getAttribute('data-k');
-    if (f === 'manager') { state.sides[s].manager = t.value.trim(); save(); update(); return; }
+    if (f === 'manager') { state.sides[s].manager = t.value.trim(); var lh = document.querySelector('[data-lnhead="' + s + '"]'); if (lh) lh.innerHTML = lnHead(s); save(); update(); return; }
     if (f === 'stitle') { state.titles = state.titles || ['', '']; state.titles[s] = t.value.trim().slice(0, 40); save(); update(); return; }
     if (!t.hasAttribute('data-n')) return;
     var n = Number(t.getAttribute('data-n')), slot = slotOf(s, n), ref = slot.ref;
@@ -3433,8 +3450,8 @@ dialog.confirm{max-width:440px}
           out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[2]) + '</strong></div>' +
             '<div class="lrow-b"><code class="lcode" data-code="' + r[1] + '">' + h(C2[r[1]]) + '</code>' +
             '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy Code</button>' +
-            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a Message to Send</button>'
-              : '<button class="btn btn--ghost" data-f="relayNow">Push Scores Now</button>') +
+            (r[0] !== 'relay' ? '<button class="btn btn--ghost lbtn-mid" data-f="copyInvite" data-i="' + r[0] + '">Copy a Message to Send</button>'
+              : '<button class="btn btn--ghost lbtn-mid" data-f="relayNow">Push Scores Now</button>') +
             (NEWCODE === r[0]
               ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace It</button>' +
                 '<button class="btn btn--ghost" data-f="newCodeNo">Keep It</button>'
@@ -3512,6 +3529,7 @@ dialog.confirm{max-width:440px}
       'value="' + h(val) + '" placeholder="Player name">' +
       '<select aria-label="NFL team" data-s="' + s + '" data-n="' + n + '" data-f="team">' + teams + '</select>' + pos + '</label>';
   }
+  function lnHead(s) { return (s ? 'NFC' : 'AFC') + (state.sides[s].manager ? ' \u00b7 ' + h(state.sides[s].manager) : ''); }
   function rosterHTML() {
     var head = [0, 1].map(function (s) {
       var side = state.sides[s];
@@ -3522,7 +3540,8 @@ dialog.confirm{max-width:440px}
         'value="' + h((state.titles || [])[s] || '') + '" placeholder="' + (s ? 'NFC Champion' : 'AFC Champion') + '"><span></span></label></div>';
     }).join('');
     var lineups = [0, 1].map(function (s) {
-      var side = state.sides[s], out = '<div><div class="fgrp">Starters</div>';
+      var side = state.sides[s], out = '<div class="lncol lncol--' + (s ? 'nfc' : 'afc') + '">' +
+        '<div class="lnhead scolh conf--' + (s ? 'nfc' : 'afc') + '" data-lnhead="' + s + '">' + lnHead(s) + '</div><div class="fgrp">Starters</div>';
       STARTERS.forEach(function (pos, n) { out += rosterRow(s, n, pos); });
       out += '<div class="fgrp">Bench</div>';
       for (var b = 0; b < side.bench.length; b++) out += rosterRow(s, STARTERS.length + b, 'BN ' + (b + 1));
@@ -3865,14 +3884,13 @@ dialog.confirm{max-width:440px}
     opts = opts || {};
     var body = '<div class="pane login">' +
       '<p class="help">' + (opts.need === 'commish' ? 'Starting a matchup needs the commissioner password.' : SYNCON
-        ? 'Finalists: type the code the commissioner sent you. It looks like <code>NFC-7KQ2M-N4PX3</code>; capitals and dashes do not matter. ' +
-          'The commissioner types the commissioner password.'
+        ? 'Input password or paste the code that was provided by the Commissioner.'
         : 'Type the commissioner password.') + '</p>' +
       '<p><input type="password" id="inLogin" autocomplete="current-password" autocapitalize="off" spellcheck="false" ' +
       'aria-label="Code or password" placeholder="Code or password"></p>' +
       '<p><label class="help"><input type="checkbox" id="inLoginShow"> Show what I type</label></p>' +
       '<p class="inline"><button class="btn btn--main" id="btnLoginGo">Log In</button> <span id="loginMsg" class="help" role="status"></span></p></div>';
-    openSheet('Log In', opts.need === 'commish' ? 'To start a new matchup' : SYNCON ? 'To change a lineup' : 'As commissioner', body);
+    openSheet('Log In', opts.need === 'commish' ? 'To start a new matchup' : SYNCON ? '' : 'As commissioner', body);
     var inp = $('inLogin'), msg = $('loginMsg');
     function go() {
       msg.textContent = 'Checking…'; $('btnLoginGo').disabled = true;
