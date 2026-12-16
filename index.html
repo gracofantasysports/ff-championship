@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="57e1cfd0">
+<html lang="en" data-build="6422fa81">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1546,6 +1546,14 @@ dialog.confirm{max-width:440px}
         });
     },
 
+    /* The league's default scoring, if one has been set in the Firebase console:
+       /config/scoring, holding any of the scoring fields. Anyone may read it; nobody can write it from a page. */
+    scoring: function () {
+      var fb = S.fb;
+      if (!fb) return Promise.resolve(null);
+      return fb.fs.getDoc(P(fb, ['config', 'scoring'])).then(function (s) { return s.exists() ? s.data() : null; }, function () { return null; });
+    },
+
     /* Commissioner: the codes for a matchup, whenever he wants them. */
     keys: function (mid) {
       var fb = S.fb;
@@ -1712,6 +1720,30 @@ dialog.confirm{max-width:440px}
 (function () {
   'use strict';
   var C = window.FFCore, EX = window.FFExample;
+  // The league's default scoring. Built into the page, and overridden field by field by /config/scoring in the
+  // league database if the commissioner has set one there (leagueDefaults). New matchups start from it, Reset puts it
+  // back, and the Scoring window's "these match" line compares against it. A matchup keeps its own copy once made.
+  var YAHOO = JSON.parse(JSON.stringify(C.DEFAULT_RULES)), DEFAULTS_P = null;
+  function mergeDefaults(over) {
+    var out = JSON.parse(JSON.stringify(C.DEFAULT_RULES));
+    if (!over || typeof over !== 'object') return out;
+    Object.keys(out).forEach(function (k) {
+      var v = over[k];
+      if (k === 'paTiers') {
+        if (Array.isArray(v) && v.length === out.paTiers.length && v.every(function (x) { return typeof x === 'number' && isFinite(x); })) out.paTiers = v.slice();
+      } else if (typeof v === 'number' && isFinite(v)) out[k] = v;
+    });
+    return out;
+  }
+  /** Reads the league's defaults once per page load; resolves when YAHOO is current (built-in if none set or unreachable). */
+  function leagueDefaults() {
+    if (DEFAULTS_P) return DEFAULTS_P;
+    var S = window.FFSYNC;
+    DEFAULTS_P = (S && S.configured() && S.scoring ? S.scoring() : Promise.resolve(null)).then(function (d) {
+      YAHOO = mergeDefaults(d);
+    }, function () { /* keep the built-in values */ });
+    return DEFAULTS_P;
+  }
   var PL = window.FFPlayers || { season: 0, throughWeek: 0, data: '' };
   var BAKED = C.parsePlayers(PL.data);   // the list built into the page: the fallback when nothing newer can be had
   var PLAYERS = BAKED;                   // name, position and team: suggestions, checks, and which team a typed name belongs to
@@ -1763,7 +1795,7 @@ dialog.confirm{max-width:440px}
   function freshState() {
     var now = new Date();
     return { v: 3, season: now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1, week: CHAMPIONSHIP_WEEK, seasonChosen: false,
-      pub: '', email: '', title: '', titles: ['', ''], sides: [blankSide(0), blankSide(1)], rules: clone(C.DEFAULT_RULES) };
+      pub: '', email: '', title: '', titles: ['', ''], sides: [blankSide(0), blankSide(1)], rules: clone(YAHOO) };
   }
   function cleanOvw(m) { var o = {}; if (m && typeof m === 'object') Object.keys(m).forEach(function (k) { var v = cleanOv(m[k]); if (/^\d{4}\/\d{1,2}$/.test(k) && Object.keys(v).length) o[k] = v; }); return o; }
   function cleanOv(ov) { var o = {}; if (ov && typeof ov === 'object') Object.keys(ov).forEach(function (k) { if (isFinite(Number(ov[k]))) o[k] = Number(ov[k]); }); return o; }
@@ -2753,7 +2785,7 @@ dialog.confirm{max-width:440px}
     if (!S.state.commish) { openLogin({ need: 'commish', then: goNew }); return; }
     // A blank matchup, published at once: it gets its codes and goes on the list, then opens.
     note('Creating a New Matchup\u2026', 'One moment.', true);
-    S.create(freshState()).then(function (made) {
+    leagueDefaults().then(function () { return S.create(freshState()); }).then(function (made) {
       $('dlgNote').close();
       leaveTo('#m=' + made.mid);
     }).catch(function (e) {
@@ -3611,7 +3643,7 @@ dialog.confirm{max-width:440px}
   ];
   /** The line above the rules. It says they are Yahoo's only while they still are. */
   function rulesIntro() {
-    var yahoo = canon(state.rules) === canon(C.DEFAULT_RULES);
+    var yahoo = canon(state.rules) === canon(YAHOO);
     if (RULESEDIT) return yahoo ? 'These match the league\u2019s Yahoo scoring settings. Change a value only if the league changes its rules.' : '';
     return (yahoo ? 'The league\u2019s Yahoo scoring settings, for reference. ' : '') + (MODE === 'commish'
       ? 'To change them, use Commissioner Controls \u2192 Scoring Rules.' : 'Only the commissioner can change these.');
@@ -3656,7 +3688,7 @@ dialog.confirm{max-width:440px}
   });
   $('dlgRules').addEventListener('click', function (e) {
     if (MODE !== 'commish' || !RULESEDIT) return;
-    if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(C.DEFAULT_RULES); save(); openRules(true); }
+    if (e.target.getAttribute('data-f') === 'resetRules') { state.rules = clone(YAHOO); save(); openRules(true); }
   });
   $('dlgRules').addEventListener('close', function () { RULESEDIT = false; update(); backToCtl(); });
 
@@ -3846,6 +3878,7 @@ dialog.confirm{max-width:440px}
     var h = S.parseHash(location.hash);
     ROUTE = routeOf(location.hash);
     return S.start().then(function (ok) {
+      if (ok) leagueDefaults();
       if (!ok) {
         // No database: no list, no matchup, nothing to log in to. With no matchup asked
         // for, the page can still be a calculator on its own.

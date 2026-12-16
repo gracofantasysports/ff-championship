@@ -5,6 +5,8 @@ rules_version = '2';
 // Data shape
 //   /config/gate                       { key }  the commissioner password. Set by hand in the
 //                                      Firebase console. No client may read or write it.
+//   /config/scoring                    the league's default scoring, set by hand in the console.
+//                                      Anyone may read it; no client may write it.
 //   /commish/{uid}                     a browser that has logged in as commissioner
 //   /matchups/{mid}                    season, week, status, scoring rules
 //   /matchups/{mid}/sides/{0|1}        one finalist's lineup
@@ -109,6 +111,13 @@ service cloud.firestore {
     // public, so the default has to be closed.
     match /config/{doc} {
       allow read, write: if false;
+    }
+
+    // The league's default scoring, set by hand in the Firebase console (any of the scoring fields;
+    // anything left out keeps the value built into the page). Every page reads it to start new matchups;
+    // no page can change it.
+    match /config/scoring {
+      allow get: if true;
     }
 
     // A commissioner session. A browser may write one only under its own uid and only
