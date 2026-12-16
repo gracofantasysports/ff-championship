@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="448ce405">
+<html lang="en" data-build="9d581f2d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -344,6 +344,16 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
  .key__btn{margin-left:2px;padding:7px 9px}
 }
 
+.dlg__head .btn + .btn{margin-left:8px}
+.poolrow{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 0;border-top:1px solid var(--k10,#e3e7ee);border-bottom:1px solid var(--k10,#e3e7ee)}
+.poolrow .help{margin:0}
+.ctlfld{margin:0 0 12px}
+.ctlfld label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.ctlfld input{width:100%}
+dialog.confirm{max-width:440px}
+.scolh.conf--afc{background:var(--afc)}
+.scolh.conf--nfc{background:var(--nfc)}
+
 </style>
 </head>
 <body>
@@ -396,8 +406,18 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
 <dialog id="dlgSetup" aria-labelledby="ttlSetup">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlSetup">Setup</h2><button class="btn" data-close>Done</button></div>
+    <div class="dlg__head"><h2 id="ttlSetup">Set up rosters</h2><button class="btn" data-f="clearAsk">Clear everything</button><button class="btn" data-close>Done</button></div>
     <div class="dlg__body" id="setupBody"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgClear" class="confirm" aria-labelledby="ttlClear">
+  <div class="dlg">
+    <div class="dlg__head"><h2 id="ttlClear">Clear everything?</h2></div>
+    <div class="dlg__body">
+      <p>This empties both rosters: every player, both managers' names and their titles. It cannot be undone.</p>
+      <p class="inline"><button class="btn btn--warn" data-f="clearYes">Yes, clear everything</button> <button class="btn btn--ghost" data-f="clearNo">Keep it</button></p>
+    </div>
   </div>
 </dialog>
 
@@ -1838,7 +1858,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   /** What a finalist is billed as above his name: whatever the commissioner typed, or the conference title. */
   function sideTitle(i) { return String((state.titles || [])[i] || '').trim() || (i ? 'NFC Champion' : 'AFC Champion'); }
   /** What a matchup is called: whatever the commissioner typed, or, left empty, "Championship" in the week the final is played. */
-  function describe(title, week) { return String(title || '').trim() || (Number(week) >= CHAMPIONSHIP_WEEK ? 'Championship' : ''); }
+  function describe(title) { return String(title || '').trim(); }
   function canWriteSide(i) { return MODE === 'commish' || (MODE === 'team' && i === MY_SIDE); }
   function docName(what) { return what === 'meta' ? 'the week and scoring' : (what ? 'the NFC lineup' : 'the AFC lineup'); }
 
@@ -2568,9 +2588,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
   function ctlHTML() {
     var drafting = HOSTED && !SYNCON;
     return '<h3>This matchup</h3>' +
-      '<p><label class="help" for="inTitle">Description \u2014 shown at the top of the screen and on the list of matchups. ' +
-      'Left empty, week ' + CHAMPIONSHIP_WEEK + ' is called \u201cChampionship\u201d and other weeks get none.</label><br>' +
-      '<input type="text" id="inTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="' + h(describe('', state.week) || 'none') + '"></p>' +
+      '<p class="ctlfld"><label for="inTitle">Matchup Description</label>' +
+      '<input type="text" id="inTitle" maxlength="60" value="' + h(state.title || '') + '" placeholder="e.g. Championship, Consolation"></p>' +
       '<div class="inline"><label>Season<select id="selYear" aria-label="Season"></select></label>' +
       '<label>Week<select id="selWeek" aria-label="NFL week"></select></label></div>' +
       '<h3>Finalists and rosters</h3>' +
@@ -3422,7 +3441,7 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       'for each finalist and one for a spare machine. Anything left empty can be filled in afterwards.</p>';
     if (!S.state.commish) return out + '<p class="warnbox">Publishing needs the league database, and this page could not reach it. Reload when you are back online, then log in.</p>';
     out += '<p><label class="help" for="inPubTitle">Description \u2014 what this matchup is called at the top of its screen and on the list:</label><br>' +
-      '<input type="text" id="inPubTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="' + h(describe('', state.week) || 'none') + '"></p>' +
+      '<input type="text" id="inPubTitle" maxlength="60" style="width:100%" value="' + h(state.title || '') + '" placeholder="e.g. Championship, Consolation"></p>' +
       '<p class="help">' + h(state.season) + ', week ' + h(state.week) + '. Change those in Commissioner controls.</p>' +
       '<p><button class="btn btn--main" data-f="publish">Publish this matchup</button></p>';
     return out;
@@ -3485,69 +3504,56 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
       '<select aria-label="NFL team" data-s="' + s + '" data-n="' + n + '" data-f="team">' + teams + '</select>' + pos + '</label>';
   }
   function rosterHTML() {
-    return '<div class="setup">' + [0, 1].map(function (s) {
+    var head = [0, 1].map(function (s) {
       var side = state.sides[s];
-      var out = '<div><span class="scolh conf--' + (s ? 'nfc' : 'afc') + '">' + (s ? 'NFC' : 'AFC') + '</span>' +
+      return '<div><span class="scolh conf--' + (s ? 'nfc' : 'afc') + '">' + (s ? 'NFC' : 'AFC') + '</span>' +
         '<label class="fld fld--3"><span>Manager</span><input type="text" data-s="' + s + '" data-f="manager" ' +
         'value="' + h(side.manager) + '" placeholder="Manager name"><span></span></label>' +
         '<label class="fld fld--3"><span>Title</span><input type="text" data-s="' + s + '" data-f="stitle" maxlength="40" ' +
-        'value="' + h((state.titles || [])[s] || '') + '" placeholder="' + (s ? 'NFC Champion' : 'AFC Champion') + '"><span></span></label>' +
-        '<div class="fgrp">Starters</div>';
+        'value="' + h((state.titles || [])[s] || '') + '" placeholder="' + (s ? 'NFC Champion' : 'AFC Champion') + '"><span></span></label></div>';
+    }).join('');
+    var lineups = [0, 1].map(function (s) {
+      var side = state.sides[s], out = '<div><div class="fgrp">Starters</div>';
       STARTERS.forEach(function (pos, n) { out += rosterRow(s, n, pos); });
       out += '<div class="fgrp">Bench</div>';
       for (var b = 0; b < side.bench.length; b++) out += rosterRow(s, STARTERS.length + b, 'BN ' + (b + 1));
       return out + '</div>';
-    }).join('') + '</div>';
+    }).join('');
+    return '<div class="setup">' + head + '</div>' +
+      '<div class="poolrow"><button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the player list</button>' +
+      '<span class="help" id="poolNote">' + h(poolText()) + '</span></div>' +
+      '<div class="setup">' + lineups + '</div>';
   }
   function setupHTML() {
-    var weeks = ''; for (var w = 1; w <= 18; w++) weeks += '<option' + (w === state.week ? ' selected' : '') + '>' + w + '</option>';
-    return '<h3>Rosters</h3>' + rosterHTML() +
-      '<p class="help">Type a name and the player list fills in his team. Empty a box to clear that spot. For a defence, type the team.</p>' +
-      '<div class="inline" style="margin-top:8px"><button class="btn btn--ghost" data-f="blank">Clear everything</button></div>' +
-      '<h3>Which games</h3><div class="inline">' +
-      '<label>Season<input type="number" id="inSeason" min="2015" max="2100" value="' + h(state.season) + '"></label>' +
-      '<label>Week<select id="inWeek">' + weeks + '</select></label></div>' +
-      '<p class="help">The championship is week ' + CHAMPIONSHIP_WEEK + ': the Yahoo playoffs finish in week 16 and the two division winners meet the week after.</p>' +
-      '<p class="help"><span id="poolNote">' + h(poolText()) + '</span> ' +
-      '<button class="btn btn--ghost" id="btnPool" data-f="poolRefresh"' + (POOL.busy ? ' disabled' : '') + '>Refresh the player list</button></p>' +
-      '<p class="help">Projections for games not yet played come from Sleeper\u2019s public projected stat lines, scored with this league\u2019s rules. They will not match Yahoo\u2019s projections exactly, and 4th-down stops are not projected.</p>' +
-      '<h3>Check it against last season</h3>' +
-      '<p class="help">Fills in the 2025 championship so you can compare with your spreadsheet: 76.82 to 118.56. This replaces what is on the card now.</p>' +
-      '<button class="btn" data-f="example">Load the 2025 championship</button>' +
-      '<h3>Move this card to another device</h3>' +
-      '<p class="help">Copy the setup, send it to yourself, and paste it into the box below on the other device.</p>' +
-      '<button class="btn" data-f="copySetup">Copy setup</button>' +
-      '<p style="margin:8px 0 4px"><textarea id="inSetup" aria-label="Setup from another device" placeholder="Paste a copied setup here"></textarea></p>' +
-      '<button class="btn" data-f="loadSetup">Load pasted setup</button>';
+    return rosterHTML() +
+      '<p class="help" style="margin-top:14px">Projections for games not yet played come from Sleeper\u2019s public projected stat lines, scored with this league\u2019s rules. They will not match Yahoo\u2019s projections exactly, and 4th-down stops are not projected.</p>';
   }
+  /** Empties both lineups, names and titles. Asked for twice: from the top of Set up rosters, then in its own window. */
+  function clearAll() {
+    state.sides = [blankSide(0), blankSide(1)]; state.titles = ['', ''];
+    save();
+    if ($('dlgSetup').open) $('setupBody').innerHTML = setupHTML();
+    update();
+  }
+  /** Last season's championship, for the automated tests only (they check the scoring against the league's spreadsheet). Not on any screen. */
+  window.FFTEST = {
+    loadExample: function () {
+      state.season = EX.season; state.week = EX.week; state.seasonChosen = true; state.sides = tidy({ v: EX.v, sides: clone(EX.sides) }).sides;
+      save(); if ($('dlgSetup').open) $('setupBody').innerHTML = setupHTML(); update();
+    },
+    setWeek: function (w) { setPeriod(state.season, Number(w)); }
+  };
   function openSetup() { refreshPlayers(false); $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); drawAlert(); }
-  $('dlgSetup').addEventListener('change', function (e) {
-    var t = e.target;
-    if (t.id === 'inSeason') setPeriod(Number(t.value) || state.season, state.week);
-    else if (t.id === 'inWeek') setPeriod(state.season, Number(t.value) || state.week);
-  });
   $('dlgSetup').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f');
-    if (f === 'poolRefresh') { refreshPlayers(true); return; }
-    if (f === 'example') { state.season = EX.season; state.week = EX.week; state.seasonChosen = true; state.sides = tidy({ v: EX.v, sides: clone(EX.sides) }).sides; }
-    else if (f === 'blank') { state.sides = [blankSide(0), blankSide(1)]; }
-    else if (f === 'copySetup') {
-      var link = baseUrl() + '#s=' + encode(state);
-      var done = function () { t.textContent = 'Copied'; setTimeout(function () { t.textContent = 'Copy setup'; }, 1500); };
-      var fallback = function () { $('inSetup').value = link; $('inSetup').select(); t.textContent = 'Copy the text in the box below'; };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, fallback); else fallback();
-      return;
-    } else if (f === 'loadSetup') {
-      try { state = tidy(decode($('inSetup').value)); state.seasonChosen = true; }
-      catch (err) { t.textContent = 'That text is not a setup. Paste the whole thing and try again'; return; }
-    } else return;
-    save();
-    // Loading an example or clearing leaves you in the dialog, ready to type names.
-    if (f === 'example' || f === 'blank') { $('setupBody').innerHTML = setupHTML(); update(); return; }
-    $('dlgSetup').close();
+    if (f === 'poolRefresh') refreshPlayers(true);
+    else if (f === 'clearAsk') $('dlgClear').showModal();
   });
-  $('dlgSetup').addEventListener('change', function (e) {
+  $('dlgClear').addEventListener('click', function (e) {
+    var t = e.target.closest('button[data-f]'); if (!t) return;
+    if (t.getAttribute('data-f') === 'clearYes') clearAll();
+    $('dlgClear').close();
   });
   $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); });
 
