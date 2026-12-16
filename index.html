@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="ba254812">
+<html lang="en" data-build="f6315891">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -419,7 +419,7 @@ dialog.confirm{max-width:440px}
       <button class="btn btn--ghost key__btn" id="btnRules" data-act="rules">Scoring</button></span>
     <span class="status" id="status" aria-live="polite"></span>
   </div>
-  <p class="help help--foot">Stats come from ESPN's public game feed and auto-refresh every 30 seconds while a game is live. The NFL occasionally corrects stats after a game has finished. Refresh this page to update stats for finished games. Bench points are shown for reference and are not in the totals.</p>
+  <p class="help help--foot">Stats come from ESPN's public game feed and auto-refresh every 30 seconds while a game is live. The NFL occasionally corrects stats after a game has finished. Refresh this page to update stats for finished games.</p>
 </div>
 
 <dialog id="dlgSetup" aria-labelledby="ttlSetup">
@@ -1379,7 +1379,7 @@ dialog.confirm{max-width:440px}
   function sDoc(fb, mid, i) { return P(fb, ['matchups', mid, 'sides', String(i)]); }
   function fDoc(fb, mid) { return P(fb, ['matchups', mid, 'feed', 'live']); }
   function kDoc(fb, mid) { return P(fb, ['matchups', mid, 'private', 'keys']); }
-  function xDoc(fb, mid, uid) { return P(fb, ['matchups', mid, 'sessions', uid]); }   // a finalist's or spare machine's login
+  function xDoc(fb, mid, uid) { return P(fb, ['matchups', mid, 'sessions', uid]); }   // a finalist's or Score Relay's login
   function qDoc(fb, uid) { return P(fb, ['commish', uid]); }                           // a commissioner's login
 
   // The links-and-keys scheme left secrets in this browser's storage. They open
@@ -1472,7 +1472,7 @@ dialog.confirm{max-width:440px}
       });
     },
 
-    /* Log in with whatever was typed: a finalist's code, the spare machine's code,
+    /* Log in with whatever was typed: a finalist's code, the Score Relay code,
        or the commissioner password. The rules decide; a wrong one is simply refused. */
     login: function (text, mid) {
       var fb = S.fb, raw = String(text || '').trim();
@@ -1505,7 +1505,7 @@ dialog.confirm{max-width:440px}
     },
 
     /* Commissioner: create a matchup from the card's current state, with a code for
-       each finalist and one for a spare machine. */
+       each finalist and one for the Score Relay. */
     create: function (state) {
       var fb = S.fb, mid = rand(MID_LEN);
       var keys = { k_0: rand(KEY_LEN), k_1: rand(KEY_LEN), k_relay: rand(KEY_LEN) };
@@ -2758,7 +2758,7 @@ dialog.confirm{max-width:440px}
       document.body.className = 'mode-' + MODE;      // GATED is false here, so there is no 'gated' class to keep
       // Who you are is the badge beside the logo, and the commissioner's button is in the top band: the bar is not used.
       $('bar').hidden = true; $('bar').innerHTML = '';
-      $('modeTag').textContent = MODE === 'commish' ? (HOSTED && !SYNCON ? 'New matchup' : 'Commissioner') : MODE === 'team' ? 'Finalist' : 'League view';
+      $('modeTag').textContent = MODE === 'commish' ? (HOSTED && !SYNCON ? 'New matchup' : 'Commissioner') : MODE === 'team' ? 'Finalist' : RELAYME ? 'Score Relay' : 'League view';
     }
     fillPeriodPickers();
     var desc = describe(state.title, state.week);
@@ -2935,7 +2935,7 @@ dialog.confirm{max-width:440px}
     if (RELAYERR && SYNCON && (MODE === 'commish' || RELAYME)) {
       notice += '<div class="notice notice--warn"><p><strong>Scores from this screen are not reaching the league.</strong> ' +
         (/permission/i.test(RELAYERR) ? 'This browser is no longer logged in to publish them \u2014 ' + (RELAYME
-          ? 'the spare-machine code may have been replaced. Log out, then log in with the current one.'
+          ? 'the Score Relay code may have been replaced. Log out, then log in with the current one.'
           : 'the commissioner password may have been changed. Log out, then log in again.')
           : 'The league database refused them (' + h(RELAYERR) + ').') + '</p></div>';
     }
@@ -3385,27 +3385,24 @@ dialog.confirm{max-width:440px}
     return versus(state.sides.map(function (x) { return x.manager; })) + ' (' + (d ? d + ', ' : '') + state.season + ' week ' + state.week + ')';
   }
   /** What to send one finalist: the site, which matchup to open, his code, and what to do with them. */
-  function inviteText(i) {
-    var C2 = window.FFSYNC.codes(KEYS);
-    return (state.sides[i].manager ? state.sides[i].manager + ' — your' : 'Your') + ' lineup:\n' +
-      siteLink() + '\n\n' +
-      'Click ' + listName() + ' on the list, tap Log in and enter this code: ' + C2['side' + i] + '\n\n' +
-      'You can move your own players until each one’s game kicks off. It saves itself. ' +
-      'The code works on any phone or computer; keep it to yourself.';
-  }
+  /** What to send one finalist: the keep-a-copy message, with his code and no one else's. */
+  function inviteText(i) { return allCodesText(i); }
+
   // Every code as one plain block, for the commissioner's own notes.
-  function allCodesText() {
+  var RELAY_HELP = 'To operate Score Relay, open this matchup on a PC on a different network and log in with this code. Leave the browser window open and live scores will be published to the league server as a fallback for users who are blocked from ESPN on their network.';
+  /** Every code as one plain block, ready to paste into a message. */
+  function allCodesText(only) {      // only: 0 or 1 for one finalist's message; nothing for every code
     if (!KEYS) return '';
-    var C2 = window.FFSYNC.codes(KEYS), nl = '\n';
-    return 'Graco fantasy ' + (describe(state.title, state.week) || 'matchup') + ' \u2014 ' + state.season + ' week ' + state.week + nl + nl +
-      'The site — ' + siteLink() + nl + '  then click ' + listName() + ' on the list' + nl + nl +
-      'AFC — ' + sideLabel(0) + '  (send to him only)' + nl + '  code: ' + C2.side0 + nl + nl +
-      'NFC — ' + sideLabel(1) + '  (send to him only)' + nl + '  code: ' + C2.side1 + nl + nl +
-      'Spare machine — keep private' + nl +
-      '  Open this matchup on a PC on a different network and log in with this code. Leave the browser window open and live scores' + nl +
-      '  will be published to the league server as a fallback for users who are blocked from ESPN on their network.' + nl + '  code: ' + C2.relay + nl + nl +
-      'On the page, tap Log in and type a code. The commissioner logs in the same way, with the commissioner password.' + nl;
+    var C2 = window.FFSYNC.codes(KEYS), nl = '\n', d = describe(state.title);
+    var who = function (i) { return state.sides[i].manager || (i ? 'NFC finalist' : 'AFC finalist'); };
+    return 'Graco Fantasy ' + (d ? d + ' - ' : '') + state.season + ', Week ' + state.week + nl + nl +
+      'Navigate to ' + siteLink() + ' then click ' + versus(state.sides.map(function (x) { return x.manager; })) + ' from the list of available matchups.' + nl + nl +
+      'Login using the button in the top-right corner, and the code provided below:' + nl + nl +
+      (only == null || only === 0 ? 'AFC \u2014 ' + who(0) + nl + '  code: ' + C2.side0 + nl + (only == null ? nl : '') : '') +
+      (only == null || only === 1 ? 'NFC \u2014 ' + who(1) + nl + '  code: ' + C2.side1 + nl + (only == null ? nl : '') : '') +
+      (only == null ? 'Score Relay - ' + RELAY_HELP + nl + '  code: ' + C2.relay + nl : '');
   }
+
 
   function syncReady() { return !!(window.FFSYNC && window.FFSYNC.configured()); }
 
@@ -3431,20 +3428,20 @@ dialog.confirm{max-width:440px}
         var C2 = S.codes(KEYS);
         [['0', 'side0', sideLabel(0) + ' — AFC'],
           ['1', 'side1', sideLabel(1) + ' — NFC'],
-          ['relay', 'relay', 'Spare machine']
+          ['relay', 'relay', 'Score Relay']
         ].forEach(function (r) {
           out += '<div class="lrow"><div class="lrow-h"><strong>' + h(r[2]) + '</strong></div>' +
             '<div class="lrow-b"><code class="lcode" data-code="' + r[1] + '">' + h(C2[r[1]]) + '</code>' +
             '<button class="btn btn--ghost" data-f="copyCodeOne" data-k="' + r[1] + '">Copy Code</button>' +
-            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a Message to Send Him</button>'
-              : '<button class="btn btn--ghost" data-f="relayNow">Push Scores to the League Now</button>') +
+            (r[0] !== 'relay' ? '<button class="btn btn--ghost" data-f="copyInvite" data-i="' + r[0] + '">Copy a Message to Send</button>'
+              : '<button class="btn btn--ghost" data-f="relayNow">Push Scores Now</button>') +
             (NEWCODE === r[0]
               ? '<button class="btn btn--warn" data-f="newCodeYes" data-k="' + r[0] + '">Replace It</button>' +
                 '<button class="btn btn--ghost" data-f="newCodeNo">Keep It</button>'
               : '<button class="btn btn--ghost" data-f="newCode" data-k="' + r[0] + '">New Code</button>') +
             '</div>' + (NEWCODE === r[0] ? '<p class="help">The old code stops working at once, on every device that used it. ' +
               'You will need to send the new one.</p>' : '') +
-            (r[0] === 'relay' ? '<p class="help">' + (RELAY && RELAY.asOf ? 'Last pushed ' + h(relayAge()) + '.' : 'Not pushed yet.') + '</p>' : '') + '</div>';
+            (r[0] === 'relay' ? '<p class="help">' + h(RELAY_HELP) + ' ' + (RELAY && RELAY.asOf ? 'Last pushed ' + h(relayAge()) + '.' : 'Not pushed yet.') + '</p>' : '') + '</div>';
         });
         out += '<h3>Keep a copy</h3>' +
           '<p><textarea id="outAll" readonly rows="8" onclick="this.select()">' + h(allCodesText()) + '</textarea></p>' +
