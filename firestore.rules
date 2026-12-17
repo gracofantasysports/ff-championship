@@ -10,7 +10,7 @@ rules_version = '2';
 //   /commish/{uid}                     a browser that has logged in as commissioner
 //   /matchups/{mid}                    season, week, status, scoring rules
 //   /matchups/{mid}/sides/{0|1}        one finalist's lineup
-//   /matchups/{mid}/feed/live          scores relayed to the league
+//   /feeds/{season}_{week}             the week's scores relayed to the league (every matchup that week)
 //   /matchups/{mid}/private/keys       { k_0, k_1, k_relay }  the finalists' codes and the
 //                                      Score Relay's. Only the commissioner may read them.
 //   /matchups/{mid}/sessions/{uid}     a browser that has logged in with one of those codes
@@ -120,6 +120,20 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // The week's relayed scores: one document per season and week, used by every
+    // matchup that week and by the list of matchups. Everyone reads it. The
+    // commissioner publishes it, and so may a machine logged in with the Score
+    // Relay code of any matchup — a PC left open on a different network, so the
+    // league still gets scores when the commissioner's own browser is shut or
+    // blocked. The relay names its matchup (mid) so that login can be checked.
+    // That code buys nothing else.
+    match /feeds/{weekId} {
+      allow get: if true;
+      allow list: if true;
+      allow write: if isCommish()
+        || (request.resource.data.mid is string && hasRole(request.resource.data.mid, 'relay'));
+    }
+
     // A commissioner session. A browser may write one only under its own uid and only
     // with the right password; it may read and delete its own, which is how the page
     // knows it is logged in and how it logs out.
@@ -150,14 +164,10 @@ service cloud.firestore {
       }
 
       match /feed/{docId} {
-        // Everyone reads the relayed scores.
-        allow get: if true;
-        allow list: if true;
-        // The commissioner publishes them, and so may a machine logged in with the
-        // Score Relay code — a PC left open on a different network, so the league
-        // still gets scores when the commissioner's own browser is shut or blocked.
-        // That code buys nothing else.
-        allow write: if isCommish() || hasRole(mid, 'relay');
+        // Scores used to be relayed here, one document per matchup. They are now
+        // relayed per week (see /feeds above). This only lets the commissioner clear
+        // out what older matchups left behind.
+        allow delete: if isCommish();
       }
 
       match /private/{docId} {
