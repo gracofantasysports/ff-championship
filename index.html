@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="07f1ca75">
+<html lang="en" data-build="24e17c7c">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1588,12 +1588,13 @@ dialog.confirm{max-width:440px}
 
     /* Live updates. cb gets { meta, sides, feed } whenever anything changes. */
     watch: function (mid, cb) {
-      var fb = S.fb, bag = { meta: null, sides: [null, null] };
-      function ping() { cb(bag); }
+      var fb = S.fb, bag = { meta: null, sides: [null, null], ready: false }, seen = {};
+      // ready: every document has answered at least once, so a null is a missing document, not one still on its way
+      function ping(k) { seen[k] = true; bag.ready = !!(seen.m && seen.s0 && seen.s1); cb(bag); }
       var stop = [
-        fb.fs.onSnapshot(mDoc(fb, mid), function (s) { bag.meta = s.data() || null; ping(); }),
-        fb.fs.onSnapshot(sDoc(fb, mid, 0), function (s) { bag.sides[0] = s.data() || null; ping(); }),
-        fb.fs.onSnapshot(sDoc(fb, mid, 1), function (s) { bag.sides[1] = s.data() || null; ping(); })
+        fb.fs.onSnapshot(mDoc(fb, mid), function (s) { bag.meta = s.data() || null; ping('m'); }),
+        fb.fs.onSnapshot(sDoc(fb, mid, 0), function (s) { bag.sides[0] = s.data() || null; ping('s0'); }),
+        fb.fs.onSnapshot(sDoc(fb, mid, 1), function (s) { bag.sides[1] = s.data() || null; ping('s1'); })
       ];
       return function () { stop.forEach(function (f) { try { f(); } catch (e) {} }); };
     },
@@ -2095,6 +2096,12 @@ dialog.confirm{max-width:440px}
     return HOSTED && !!(S && S.state.on) && (S.state.commish || RELAYME);
   }
   function weekRowsApply() { return GATED || publisher(); }
+  /** Are the week's matchups all in hand? Until they are, a publisher would relay only part of the week:
+      the games and projections of its own card, and everyone adopting that would see zeros elsewhere. */
+  function weekReady() {
+    return WEEK.key === state.season + '/' + state.week && WEEK.rows.length > 0 &&
+      WEEK.rows.every(function (r) { return r.ready; });
+  }
   /** Every player on the week's matchups, as plain slots, for working out which games and projections matter. */
   function weekSlots() {
     var out = [];
@@ -2173,7 +2180,7 @@ dialog.confirm{max-width:440px}
         // The commissioner's browser publishes too, unless a Score Relay has just done so: two
         // publishers an update apart would only make every viewer's browser read the week twice.
         var relayFresh = RELAY && RELAY.by && RELAY.by !== window.FFSYNC.state.uid && Date.now() - (RELAY.asOf || 0) < 45000;
-        if (publisher() && feed.sb && (RELAYME || !relayFresh)) relayPublish();
+        if (publisher() && feed.sb && weekReady() && (RELAYME || !relayFresh)) relayPublish();
         else if (HOSTED && !publisher() && RELAY && (errors.length || !feed.sb)) relayAdopt();
         feed.errors = errors; feed.loading = false; update(); schedule();
         if (feed.again) { var m = feed.again === true; feed.again = false; return refresh(m); }
@@ -3721,7 +3728,7 @@ dialog.confirm{max-width:440px}
   $('dlgShare').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f'), S = window.FFSYNC;
-    if (f === 'relayNow') { relayPublish(); setTimeout(openShare, 400); }
+    if (f === 'relayNow') { ensureWeek(); if (weekReady()) relayPublish(); else refresh(true); setTimeout(openShare, 400); }
     else if (f === 'copyCodeOne' && KEYS) copyInto(t, S.codes(KEYS)[t.getAttribute('data-k')], 'Copied');
     else if (f === 'copyInvite' && KEYS) copyInto(t, inviteText(Number(t.getAttribute('data-i'))), 'Copied');
     else if (f === 'copyAll') copyInto(t, allCodesText(), 'Copied');
@@ -3908,6 +3915,7 @@ dialog.confirm{max-width:440px}
   }
   // exposed so a test can see exactly what would be published
   window.__ffRelayPayload = function () { return relayPayload(); };
+  window.__ffWeek = function () { return { key: WEEK.key, skey: state.season + '/' + state.week, ready: weekReady(), slots: weekSlots().length, rows: WEEK.rows.map(function (r) { return { mid: r.mid, ready: r.ready, sides: (r.sides || []).map(function (x) { return !!x; }) }; }) }; };
   function relayPublish() {
     var p = relayPayload();
     window.FFSYNC.pushFeed(state.season, state.week, { games: p.games, stats: { sb: p.sb, proj: p.proj } }).then(function () {
@@ -3989,11 +3997,12 @@ dialog.confirm{max-width:440px}
   /** Keep the week's matchups live: on the list that is what is shown; for a publisher it is what gets relayed. */
   function watchWeek(season, week, mids) {
     var S = window.FFSYNC, key = season + '/' + week;
-    if (WEEK.key === key) return;
+    var same = WEEK.key === key && WEEK.rows.length === mids.length && WEEK.rows.every(function (r, i) { return r.mid === mids[i]; });
+    if (same) return;
     if (WEEK.stop) { try { WEEK.stop(); } catch (e) {} }
     WEEK.key = key; WEEK.rows = mids.map(function (m) { return { mid: m, meta: null, sides: [null, null] }; });
     WEEK.stop = S.watchMany(mids, function (bags) {
-      WEEK.rows = mids.map(function (m) { return { mid: m, meta: bags[m].meta, sides: bags[m].sides }; });
+      WEEK.rows = mids.map(function (m) { return { mid: m, meta: bags[m].meta, sides: bags[m].sides, ready: bags[m].ready }; });
       update();
     });
   }
@@ -4003,10 +4012,12 @@ dialog.confirm{max-width:440px}
     var S = window.FFSYNC, key = state.season + '/' + state.week;
     if (!SYNCON || !publisher() || WEEK.key === key || weekAsked === key) return;
     weekAsked = key;
+    var season = state.season, week = state.week;      // the week asked about: the card may have moved on by the time the list answers
     S.listAll().then(function (rows) {
+      if (state.season + '/' + state.week !== key) { weekAsked = ''; return; }
       var mids = rows.filter(function (r) { return r.season + '/' + r.week === key; }).map(function (r) { return r.mid; });
       if (mids.indexOf(S.state.mid) < 0) mids.push(S.state.mid);
-      watchWeek(state.season, state.week, mids);
+      watchWeek(season, week, mids);
     }, function () { weekAsked = ''; });
   }
   /** Take on what the database holds - except for a document with changes here that have not gone up yet.
