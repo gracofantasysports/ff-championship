@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="7ee1d9d6">
+<html lang="en" data-build="07f1ca75">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2801,6 +2801,14 @@ dialog.confirm{max-width:440px}
     ensureListWeek(); update();
   }
   // ---- scoring a matchup for the list: the same sums the matchup screen makes, from the same feed
+  /** A player saved without his team (typed in before the player list had loaded) still has one as far as the
+      list is concerned: the matchup screen binds him from the player list, and so does this, without saving. */
+  function listTeam(x, pos) {
+    if (!x) return '';
+    if (x.team) return x.team;
+    if (C.kindOf(pos) === 'DEF' || !x.name) return '';
+    return teamForName(x.name, pos) || '';
+  }
   function sideScore(side, rules) {
     var scored = 0, projected = 0;
     if (!side) return { scored: 0, projected: 0 };
@@ -2808,7 +2816,7 @@ dialog.confirm{max-width:440px}
     var projIdx = (feed.proj && feed.proj.key === key) ? feed.proj.index : null;
     STARTERS.forEach(function (pos, n) {
       var x = (side.starters || [])[n] || {};
-      var slot = { pos: pos, name: x.name || '', team: x.team || '', ov: x.ov || {} };
+      var slot = { pos: pos, name: x.name || '', team: listTeam(x, pos), ov: x.ov || {} };
       var kind = C.kindOf(pos), T = teamData(slot.team);
       var ev = C.evalSlot(slot, T, rules);
       var filled = kind === 'DEF' ? !!slot.team : !!slot.name;
@@ -2826,8 +2834,8 @@ dialog.confirm{max-width:440px}
     if (!feed.sb) return { cls: '', text: '' };
     var states = [], next = null;
     (sides || []).forEach(function (sd) {
-      ((sd && sd.starters) || []).forEach(function (x) {
-        var info = x && x.team && feed.sb.byTeam[x.team]; if (!info) return;
+      ((sd && sd.starters) || []).forEach(function (x, n) {
+        var team = listTeam(x, STARTERS[n]), info = team && feed.sb.byTeam[team]; if (!info) return;
         states.push(info.game.state);
         if (info.game.state === 'pre' && info.game.date) { var d = new Date(info.game.date); if (!next || d < next) next = d; }
       });
