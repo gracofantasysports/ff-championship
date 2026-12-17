@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="8ceae7aa">
+<html lang="en" data-build="7ee1d9d6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -394,6 +394,7 @@ dialog.confirm{max-width:440px}
 /* hidden means hidden, whatever display a class gives the element */
 [hidden]{display:none!important}
 .gatefoot{display:none;text-align:right;margin-top:12px}
+.gatefoot .help--foot{display:block!important;text-align:left;margin:0 0 10px}
 .gated .gatefoot{display:block}
 
 .lbtn-mid{min-width:200px}
@@ -2909,15 +2910,19 @@ dialog.confirm{max-width:440px}
     if ($('gateList').innerHTML !== out) $('gateList').innerHTML = out;
     var note = (NEWBUILD ? '<button class="btn" data-act="newBuild">A Newer Version of This Page Is Available — Load It</button> ' : '') +
       (LOGNOTE ? h(LOGNOTE) + ' ' : '');
+    var foot = '';
     if (ready && w) {
       if (REORDER) note += 'Drag a matchup by its handle, or use the arrows, then press Done. ';
       else if (RELAYME) note += 'This screen is the Score Relay: it publishes live scores for every matchup this week to the league server. Leave it open. ';
       else if (feed.errors.length && RELAY && RELAY.asOf) note += 'Scores here come from the league server (ESPN could not be reached from this network), last updated ' + h(relayAge()) + '. ';
       else if (feed.errors.length) note += 'Scores could not be loaded: ' + h(feed.errors.join('; ')) + '. ';
-      note += 'Scores refresh every 30 seconds while games are live.';
+      // Below the white box, where the matchup screen keeps the same note.
+      foot = '<p class="help help--foot">Scores come from ESPN\u2019s public game feed and refresh every 30 seconds while a game is live. ' +
+        'The NFL occasionally corrects stats after a game has finished. Refresh this page to update scores for finished games.</p>';
     }
     if ($('gateNote').innerHTML !== note) $('gateNote').innerHTML = note;
-    $('gateFoot').innerHTML = BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '';
+    var footHTML = foot + (BUILD ? '<span class="build">build ' + h(BUILD) + '</span>' : '');
+    if ($('gateFoot').innerHTML !== footHTML) $('gateFoot').innerHTML = footHTML;
     $('modeTag').textContent = com ? 'Commissioner' : RELAYME ? 'Score Relay' : '';
     $('wkLabel').innerHTML = '<span class="wk__site">Fantasy Football Matchup Viewer</span>';
     builtMode = '';
