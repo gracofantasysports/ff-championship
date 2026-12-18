@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="24e17c7c">
+<html lang="en" data-build="551d0b95">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1877,7 +1877,7 @@ dialog.confirm{max-width:440px}
   // live from the database; LIST says which week is showing and which weeks there are. A browser that
   // publishes scores (the commissioner's, or a Score Relay) keeps WEEK on a matchup screen too, so that
   // what it publishes covers every matchup that week, not only the one on its screen.
-  var WEEK = { key: '', rows: [], stop: null };     // rows: [{ mid, meta, sides }]
+  var WEEK = { key: '', rows: [], stop: null, sig: '' };     // rows: [{ mid, meta, sides, ready }]; sig: the teams last fetched for
   var LIST = { weeks: [], at: -1 };                 // weeks: [{ season, week, mids }], at: which one is showing
   var FEEDSUB = { key: '', stop: null };            // the week's relayed scores being watched
   var REORDER = null;                               // the commissioner's new order (mids), while he is dragging rows
@@ -2203,6 +2203,8 @@ dialog.confirm{max-width:440px}
     clearTimeout(timer);
     if (document.hidden) return;
     var ms = anyState('in') ? 30000 : (anyState('pre') || feed.errors.length ? 300000 : 0);
+    // Nothing to fetch yet because the week's matchups have not all arrived: look again soon.
+    if (!ms && weekRowsApply() && !weekReady()) ms = 15000;
     if (ms) timer = setTimeout(function () { refresh(false); }, ms);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && feed.updatedAt && (anyState('in') || anyState('pre'))) refresh(false); });
@@ -4000,10 +4002,14 @@ dialog.confirm{max-width:440px}
     var same = WEEK.key === key && WEEK.rows.length === mids.length && WEEK.rows.every(function (r, i) { return r.mid === mids[i]; });
     if (same) return;
     if (WEEK.stop) { try { WEEK.stop(); } catch (e) {} }
-    WEEK.key = key; WEEK.rows = mids.map(function (m) { return { mid: m, meta: null, sides: [null, null] }; });
+    WEEK.key = key; WEEK.sig = ''; WEEK.rows = mids.map(function (m) { return { mid: m, meta: null, sides: [null, null] }; });
     WEEK.stop = S.watchMany(mids, function (bags) {
       WEEK.rows = mids.map(function (m) { return { mid: m, meta: bags[m].meta, sides: bags[m].sides, ready: bags[m].ready }; });
       update();
+      // The rows decide which games matter. When they arrive, or a roster changes, go and get those games:
+      // the pass that ran before they were here had nothing to fetch and nothing to come back for.
+      var sig = weekSlots().map(function (x) { return x.team || ''; }).sort().join(',');
+      if (sig !== WEEK.sig) { WEEK.sig = sig; if (weekReady()) refresh(true); }
     });
   }
   /** On a matchup screen, a publisher needs the rest of the week's matchups too. One read of the list per week. */
