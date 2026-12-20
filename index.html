@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="e81464fd">
+<html lang="en" data-build="d988aae5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -171,7 +171,11 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 .pane{padding:14px 16px;overflow:auto}
 .fld{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;margin-bottom:5px}
 .fld span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--k50)}
-.fld--3{grid-template-columns:56px 1fr 74px}
+.fld--3{grid-template-columns:62px 1fr 74px}
+/* a bench spot's position: a dropdown where a starter's position is written */
+.fld select.bnpos{padding:6px 0 6px 5px;font-size:12px;font-weight:800;letter-spacing:.03em;color:#56606b}
+/* why a name was not taken, under its row */
+.fldnote{margin:-1px 0 7px 70px;font-size:12px;font-weight:700;color:#8a6100;background:#FFF6E5;border-left:3px solid #B07C00;padding:5px 9px}
 .fld input,.fld select{border:1px solid #cdd5df;padding:6px 8px;font-size:13.5px;min-width:0;width:100%}
 
 /* dialogs */
@@ -202,6 +206,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .ac li{padding:7px 11px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
 .ac li[aria-selected=true],.ac li:hover{background:#f2f6ff}
 .ac small{color:var(--k50);font-size:12px}
+/* already on this roster: shown, but not to be picked */
+.ac li.is-taken,.ac li.is-taken:hover{color:#9aa3ad;background:#f6f7f9;cursor:not-allowed}
+.ac li.is-taken .ac__m{color:#b4bbc4}
+/* when the list is narrow (a phone) the note drops to a line of its own instead of breaking his name */
+.ac li.is-taken{flex-wrap:wrap;row-gap:1px}
+.ac li.is-taken span{white-space:nowrap}
+.ac__taken{margin-left:auto;padding-left:14px;font-size:11px;font-weight:800;letter-spacing:.04em;color:#8a6100;white-space:nowrap}
 
 @media(max-width:860px){
  .band .in{gap:10px}.band .wk{font-size:11px}
@@ -289,6 +300,8 @@ summary.ml.is-flag .n2{box-shadow:inset 0 -2px 0 var(--amber)}
 
 /* Something the user needs to act on, as opposed to a plain explanation. */
 .notice--warn{border-left-color:#B07C00;background:#FFF6E5}
+/* the publisher's warning above everything: on a matchup it must not sit flush on the scores */
+body:not(.gated) #topNote .notice{margin-bottom:12px}
 
 /* a save that did not land: on top of everything, dialogs included, until acknowledged */
 .syncalert{position:fixed;z-index:90;left:50%;transform:translateX(-50%);top:10px;width:min(680px,calc(100vw - 20px));
@@ -425,6 +438,7 @@ dialog.confirm{max-width:440px}
 </div></div>
 
 <div class="wrap">
+  <div id="topNote"></div>
   <div class="gate" id="gate" hidden>
     <div class="gate__head"><h1>Select a Matchup</h1><span class="gate__btns" id="gateBtns"></span></div>
     <p id="gateMsg"></p>
@@ -1922,6 +1936,11 @@ dialog.confirm{max-width:440px}
   var RELAYME = false;       // this browser holds the relay key: read-only, but it publishes the scores
   var pushTimer = null;
   var PREVIEW = null;                 // {mode, side, snapshot} while the commissioner is looking around
+  // Whether the week's scores will fit in the one document they are relayed in (see relayFit).
+  var FEED_MAX = 1048576, FEED_SAFE = 0.9;
+  var GAME_BYTES = 31000;       // one game under way: the top of what ESPN's box scores come to (about 50 players a side)
+  var PROJ_BYTES = 700;         // one player's projection as relayed: it is carried twice, by name and by name and team
+  var FIT = { sig: '', at: 0, now: 0, peak: 0, over: false, matchups: 0 };
   // The league copy of each document, as this card last took it on or last sent
   // it. A document whose local copy no longer matches has changes that have not
   // gone up yet: those are the ones to send, and the ones an incoming update
@@ -3021,6 +3040,7 @@ dialog.confirm{max-width:440px}
     document.body.classList.toggle('gated', GATED);
     $('gate').hidden = !GATED;
     drawBand();
+    drawTop();
     if (GATED) { drawFront(); return; }
     // What the bar and the rows are built for: the mode, and anything else the bar's buttons depend on.
     var shape = MODE + '/' + MY_SIDE + '/' + (RELAYME ? 'r' : '') + (SYNCON ? 's' : '') + (PREVIEW ? 'p' : '') +
@@ -3422,6 +3442,29 @@ dialog.confirm{max-width:440px}
     if (!checkMemo[key]) checkMemo[key] = C.checkPlayer(PLAYERS, slot.name, C.allowedPositions(slot.pos), slot.team);
     return checkMemo[key];
   }
+  // ---- a player may be on a roster once. One roster only: the same man on both sides of a matchup is fine.
+  function samePlayer(a, b) {      // each { pos, name, team }
+    var da = C.kindOf(a.pos) === 'DEF', db = C.kindOf(b.pos) === 'DEF';
+    if (da || db) return da && db && !!a.team && a.team === b.team;
+    // The same name on two different teams is two different men; a name with no team yet could be either.
+    return !!a.name && flat(a.name) === flat(b.name) && (!a.team || !b.team || a.team === b.team);
+  }
+  /** Where else on side s this player already is, leaving spot n out: { at: 'RB' | 'FLEX' | 'BN' …, slot } or null. */
+  function rosterSpot(s, n, p) {
+    for (var k = 0; k < STARTERS.length + state.sides[s].bench.length; k++) {
+      if (k === n) continue;
+      var o = slotOf(s, k);
+      if (samePlayer(o, p)) return { at: k < STARTERS.length ? STARTERS[k] : 'BN', slot: o };
+    }
+    return null;
+  }
+  function clearRowNotes() { Array.prototype.forEach.call(document.querySelectorAll('.fldnote'), function (x) { x.parentNode.removeChild(x); }); }
+  function rowNote(t, text) {
+    clearRowNotes();
+    var row = t.closest && t.closest('label.fld'); if (!row || !row.parentNode) return;
+    var p = document.createElement('p'); p.className = 'fldnote'; p.setAttribute('role', 'alert'); p.textContent = text;
+    row.parentNode.insertBefore(p, row.nextSibling);
+  }
   var ac = { el: null, input: null, items: [], active: -1, closing: null };
   function acEl() {
     if (ac.el) return ac.el;
@@ -3433,9 +3476,13 @@ dialog.confirm{max-width:440px}
   }
   function drawAc() {
     var el = acEl(), t = ac.input, html = '';
+    var ts = Number(t.getAttribute('data-s')), tn = Number(t.getAttribute('data-n'));
     ac.items.forEach(function (p, i) {
+      var on = rosterSpot(ts, tn, p);
+      p.taken = on ? on.at : '';
       if (!p.inPos && (i === 0 || ac.items[i - 1].inPos)) html += '<li class="ac__sep">Other positions</li>';
-      html += '<li role="option" data-i="' + i + '" class="' + (p.inPos ? '' : 'is-other') + (i === ac.active ? ' is-active' : '') + '" aria-selected="' + (i === ac.active) + '"><span>' + h(p.name) + '</span><span class="ac__m">' + h(p.pos) + ' ' + h(p.team) + '</span></li>';
+      html += '<li role="option" data-i="' + i + '" class="' + (p.inPos ? '' : 'is-other') + (p.taken ? ' is-taken' : '') + (i === ac.active ? ' is-active' : '') + '" aria-selected="' + (i === ac.active) + '"' + (p.taken ? ' aria-disabled="true"' : '') + '><span>' + h(p.name) + '</span><span class="ac__m">' + h(p.pos) + ' ' + h(p.team) + '</span>' +
+        (p.taken ? '<span class="ac__taken">Already on Roster (' + h(p.taken) + ')</span>' : '') + '</li>';
     });
     if (!ac.items.length) html = '<li class="ac__none">' + h(ac.none) + '</li>';
     el.innerHTML = html; el.hidden = false;
@@ -3477,7 +3524,7 @@ dialog.confirm{max-width:440px}
     ac.input = null; ac.items = []; ac.active = -1;
   }
   function pick(p) {
-    var t = ac.input; if (!t || !p) return;
+    var t = ac.input; if (!t || !p || p.taken) return;      // a man already on this roster is shown but cannot be picked
     var slot = slotOf(Number(t.getAttribute('data-s')), Number(t.getAttribute('data-n'))), ref = slot.ref;
     var teamChanged = false;
     if (p.pos === 'DEF') {
@@ -3499,7 +3546,7 @@ dialog.confirm{max-width:440px}
   }
   function bindEditing(el) {
     if (!el || el.__bound) return; el.__bound = true;
-    el.addEventListener('input', function (e) { if (e.target.getAttribute('data-f') === 'name') openAc(e.target); });
+    el.addEventListener('input', function (e) { if (e.target.getAttribute('data-f') === 'name') { clearRowNotes(); openAc(e.target); } });
     el.addEventListener('focusout', function (e) {
       if (e.target !== ac.input) return;
       clearTimeout(ac.closing); ac.closing = setTimeout(closeAc, 220); // leaves time for a tap on a suggestion
@@ -3520,6 +3567,10 @@ dialog.confirm{max-width:440px}
     if (f === 'stitle') { state.titles = state.titles || ['', '']; state.titles[s] = t.value.trim().slice(0, 40); save(); update(); return; }
     if (!t.hasAttribute('data-n')) return;
     var n = Number(t.getAttribute('data-n')), slot = slotOf(s, n), ref = slot.ref;
+    clearRowNotes();
+    // As the spot stood, in case this edit has to be undone.
+    var was = { name: ref.name, team: ref.team, pos: ref.pos, hasPos: 'pos' in ref, ov: clone(ref.ov || {}), ovw: clone(ref.ovw || {}) };
+    var wasTwice = !!rosterSpot(s, n, slot);
     if (k) {
       var live = C.evalSlot({ pos: slot.pos, name: slot.name, team: slot.team, ov: {} }, teamData(slot.team), state.rules).stats[k];
       var v = t.value.trim();
@@ -3556,6 +3607,23 @@ dialog.confirm{max-width:440px}
     else if (f === 'team') { if (t.value !== ref.team) resetTyped(ref); ref.team = t.value; if (C.kindOf(slot.pos) === 'DEF') ref.name = ''; }
     else if (f === 'pos') { if (t.value !== ref.pos) resetTyped(ref); ref.pos = t.value; if (t.value === 'DEF') ref.name = ''; }
     else return;
+    // One man, one spot. An edit that would put him on this roster twice is undone and the row says why.
+    // (A roster that already had him twice is left alone, so it can be put right a step at a time.)
+    var twice = rosterSpot(s, n, slotOf(s, n));
+    if (twice && !wasTwice) {
+      var who = C.kindOf(twice.slot.pos) === 'DEF' ? ((C.teamInfo(twice.slot.team) || {}).name || twice.slot.team) : twice.slot.name;
+      ref.name = was.name; ref.team = was.team; if (was.hasPos) ref.pos = was.pos; ref.ov = was.ov; ref.ovw = was.ovw;
+      var back = slotOf(s, n);
+      var row = t.closest && t.closest('label.fld');
+      if (row) Array.prototype.forEach.call(row.querySelectorAll('[data-f]'), function (el) {
+        var ff = el.getAttribute('data-f');
+        el.value = ff === 'team' ? back.team : ff === 'pos' ? (back.pos || '') :
+          (C.kindOf(back.pos) === 'DEF' ? (back.name || (C.teamInfo(back.team) || {}).name || '') : back.name);
+      });
+      closeAc();
+      rowNote(t, who + ': Already on Roster (' + twice.at + ')');
+      return;
+    }
     save(); update();
     if (f === 'team' || filledTeam) refresh(false);
   }
@@ -3563,7 +3631,11 @@ dialog.confirm{max-width:440px}
     if (ac.input === e.target && ac.el && !ac.el.hidden) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!ac.items.length) return;
-        ac.active = (ac.active + (e.key === 'ArrowDown' ? 1 : -1) + ac.items.length + (ac.active < 0 && e.key === 'ArrowUp' ? 1 : 0)) % ac.items.length;
+        for (var hop = 0; hop < ac.items.length; hop++) {       // step over anyone who cannot be picked
+          ac.active = (ac.active + (e.key === 'ArrowDown' ? 1 : -1) + ac.items.length + (ac.active < 0 && e.key === 'ArrowUp' ? 1 : 0)) % ac.items.length;
+          if (!ac.items[ac.active].taken) break;
+        }
+        if (ac.items[ac.active].taken) ac.active = -1;
         drawAc(); e.preventDefault(); return;
       }
       if (e.key === 'Enter' && ac.active >= 0) { pick(ac.items[ac.active]); e.preventDefault(); return; }
@@ -3767,13 +3839,15 @@ dialog.confirm{max-width:440px}
       return '<option' + (t.abbr === slot.team ? ' selected' : '') + '>' + t.abbr + '</option>';
     }).join('');
     var bench = n >= STARTERS.length;
-    var pos = bench ? '<select aria-label="Position" data-s="' + s + '" data-n="' + n + '" data-f="pos">' +
-      BENCH_POS.map(function (x) { return '<option' + (x === slot.pos ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' : '';
-    return '<label class="fld fld--' + (bench ? '4' : '3') + '"><span>' + h(label) + '</span>' +
+    // A bench spot's position sits where a starter's is written, as a dropdown; unset, it reads BN.
+    var first = bench ? '<select class="bnpos" aria-label="Position, ' + h(label) + '" data-s="' + s + '" data-n="' + n + '" data-f="pos">' +
+      BENCH_POS.map(function (x) { return '<option value="' + x + '"' + (x === slot.pos ? ' selected' : '') + '>' + (x || 'BN') + '</option>'; }).join('') + '</select>'
+      : '<span>' + h(label) + '</span>';
+    return '<label class="fld fld--3">' + first +
       '<input class="name" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" ' +
       'aria-autocomplete="list" aria-expanded="false" aria-label="Player" data-s="' + s + '" data-n="' + n + '" data-f="name" ' +
       'value="' + h(val) + '" placeholder="Player name">' +
-      '<select aria-label="NFL team" data-s="' + s + '" data-n="' + n + '" data-f="team">' + teams + '</select>' + pos + '</label>';
+      '<select aria-label="NFL team" data-s="' + s + '" data-n="' + n + '" data-f="team">' + teams + '</select></label>';
   }
   function lnHead(s) { return (s ? 'NFC' : 'AFC') + (state.sides[s].manager ? ' \u00b7 ' + h(state.sides[s].manager) : ''); }
   function rosterHTML() {
@@ -3931,7 +4005,56 @@ dialog.confirm{max-width:440px}
     Object.keys(idx.def).forEach(function (t) { if (teams[t]) { out.def[t] = idx.def[t]; out.count++; } });
     return out;
   }
-  // exposed so a test can see exactly what would be published
+  // ---- will the week fit in the relay?
+  // The week's scores are relayed as one document, and the database takes at most 1 MiB in one. Every game
+  // of the week goes in whole, once; a projection goes in for every player on the week's matchups. So the
+  // games stop growing at sixteen and it is the number of matchups that can push a week over. This works
+  // out how big the document will be once every game the week needs is under way, so that whoever
+  // publishes is told while it is still a forecast. It warns; it stops nobody adding a matchup.
+  function bytesOf(x) {
+    var s = JSON.stringify(x === undefined ? null : x) || '';
+    try { return unescape(encodeURIComponent(s)).length; } catch (e) { return s.length; }
+  }
+  function relayFit() {
+    if (!publisher()) { FIT.over = false; FIT.sig = ''; return FIT; }
+    var slots = weekSlots();
+    var sig = WEEK.key + '|' + WEEK.rows.length + '|' + slots.length + '|' + Object.keys(feed.games).length + '|' + (feed.sb ? 1 : 0);
+    if (sig === FIT.sig && Date.now() - FIT.at < 5000) return FIT;
+    var p = relayPayload(), have = {}, gamesNow = 0, gamesPeak = 0;
+    Object.keys(p.games).forEach(function (id) { have[id] = bytesOf(p.games[id]) + id.length + 4; gamesNow += have[id]; });
+    neededGames().forEach(function (g) {
+      var b = have[g.id] || 0;
+      gamesPeak += g.state === 'post' && b ? b : Math.max(b, GAME_BYTES);      // a finished game has stopped growing
+    });
+    var names = {}, teams = {}, players = 0;
+    function count(x) {
+      if (!x) return;
+      if (x.name && !names[flat(x.name)]) { names[flat(x.name)] = 1; players++; }
+      if (x.team) teams[String(x.team).toUpperCase()] = 1;
+    }
+    eachSlot(function (s, n, slot) { count(slot); });
+    slots.forEach(count);
+    // No scoreboard yet, so no telling which games: allow one for every team on a roster, sixteen at most.
+    if (!feed.sb) gamesPeak = Math.min(16, Object.keys(teams).length) * GAME_BYTES;
+    var projNow = p.proj ? bytesOf(p.proj) : 0, sbNow = p.sb ? bytesOf(p.sb) : 0;
+    FIT.now = gamesNow + projNow + sbNow + 60;
+    FIT.peak = Math.max(FIT.now, gamesPeak + Math.max(projNow, players * PROJ_BYTES) + sbNow + 60);
+    FIT.over = FIT.peak > FEED_MAX * FEED_SAFE;
+    FIT.matchups = WEEK.key === state.season + '/' + state.week ? WEEK.rows.length : 0;
+    FIT.sig = sig; FIT.at = Date.now();
+    return FIT;
+  }
+  // Above everything, on the list and on a matchup alike, and only for whoever publishes the scores.
+  function drawTop() {
+    var out = '';
+    if (HOSTED && !PREVIEW && relayFit().over) {
+      out = '<div class="notice notice--warn" id="fitWarn"><p><strong>Too many Matchups this week for Score Relay function.</strong> ' +
+        'Scores may not be accurate for users who can\u2019t reach ESPN from their browser. Users who can reach ESPN are not affected.</p></div>';
+    }
+    if ($('topNote').innerHTML !== out) $('topNote').innerHTML = out;
+  }
+  // exposed so a test can see exactly what would be published, and the forecast of its size
+  window.__ffRelayFit = function () { FIT.sig = ''; var f = relayFit(); return { now: f.now, peak: f.peak, over: f.over, matchups: f.matchups, max: FEED_MAX }; };
   window.__ffRelayPayload = function () { return relayPayload(); };
   window.__ffWeek = function () { return { key: WEEK.key, skey: state.season + '/' + state.week, ready: weekReady(), slots: weekSlots().length, rows: WEEK.rows.map(function (r) { return { mid: r.mid, ready: r.ready, sides: (r.sides || []).map(function (x) { return !!x; }) }; }) }; };
   function relayPublish() {
