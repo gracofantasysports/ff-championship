@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="d988aae5">
+<html lang="en" data-build="704927a0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -427,6 +427,15 @@ dialog.confirm{max-width:440px}
  .lbtn-mid{min-width:0}
 }
 @media(max-width:480px){.dlg__head h2{font-size:16px}.dlg__head .btn{white-space:nowrap;padding:6px 10px}}
+/* Set Up Rosters has three buttons in its header. On a phone they must all stay within reach: tighter, and
+   the title gives way first, and on the narrowest screens it takes a line to itself. Never off the side. */
+@media(max-width:480px){
+ #dlgSetup .dlg__head{gap:6px;padding:10px;flex-wrap:wrap;row-gap:6px}
+ #dlgSetup .dlg__head h2{font-size:15px;flex:1 1 0;min-width:min-content}
+ #dlgSetup .dlg__head .btn{padding:6px 7px;font-size:12px}
+ #dlgSetup .dlg__head .btn + .btn{margin-left:4px}
+}
+@media(max-width:345px){#dlgSetup .dlg__head h2{flex:0 0 100%}}
 
 </style>
 </head>
@@ -481,7 +490,7 @@ dialog.confirm{max-width:440px}
 
 <dialog id="dlgSetup" aria-labelledby="ttlSetup">
   <div class="dlg">
-    <div class="dlg__head"><h2 id="ttlSetup">Set Up Rosters</h2><button class="btn" data-f="clearAsk">Clear Everything</button><button class="btn" data-close>Done</button></div>
+    <div class="dlg__head"><h2 id="ttlSetup">Set Up Rosters</h2><button class="btn" data-f="clearAsk">Clear Everything</button><button class="btn" data-f="cancelSetup">Cancel</button><button class="btn" data-close>Done</button></div>
     <div class="dlg__body" id="setupBody"></div>
   </div>
 </dialog>
@@ -3882,19 +3891,34 @@ dialog.confirm{max-width:440px}
     if ($('dlgSetup').open) $('setupBody').innerHTML = setupHTML();
     update();
   }
-  function openSetup() { refreshPlayers(false); $('setupBody').innerHTML = setupHTML(); if (!$('dlgSetup').open) $('dlgSetup').showModal(); drawAlert(); }
+  // The rosters, managers and titles as they stood when Set Up Rosters was opened, for Cancel. Every edit in
+  // the window is saved as it is made, so Cancel puts all of this back and saves that. It is the whole of
+  // both rosters: a change that reached this screen from someone else while the window was open goes too.
+  var SETUPWAS = null;
+  function openSetup() {
+    refreshPlayers(false); $('setupBody').innerHTML = setupHTML();
+    if (!$('dlgSetup').open) { SETUPWAS = { sides: clone(state.sides), titles: clone(state.titles || ['', '']) }; $('dlgSetup').showModal(); }
+    drawAlert();
+  }
+  function cancelSetup() {
+    closeAc(); clearRowNotes();
+    if ($('dlgClear').open) $('dlgClear').close();
+    if (SETUPWAS) { state.sides = clone(SETUPWAS.sides); state.titles = clone(SETUPWAS.titles); }
+    $('dlgSetup').close();          // closing saves, redraws and refetches, as Done does
+  }
   $('dlgSetup').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     var f = t.getAttribute('data-f');
     if (f === 'poolRefresh') refreshPlayers(true);
     else if (f === 'clearAsk') $('dlgClear').showModal();
+    else if (f === 'cancelSetup') cancelSetup();
   });
   $('dlgClear').addEventListener('click', function (e) {
     var t = e.target.closest('button[data-f]'); if (!t) return;
     if (t.getAttribute('data-f') === 'clearYes') clearAll();
     $('dlgClear').close();
   });
-  $('dlgSetup').addEventListener('close', function () { state.sides.forEach(compactBench); save(); update(); refresh(true); backToCtl(); });
+  $('dlgSetup').addEventListener('close', function () { SETUPWAS = null; state.sides.forEach(compactBench); save(); update(); refresh(true); backToCtl(); });
   $('dlgShare').addEventListener('close', function () { backToCtl(); });
 
   // ------------------------------------------------------------ scoring dialog (labels as Yahoo prints them)
