@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="f8b47b76">
+<html lang="en" data-build="e81464fd">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1401,6 +1401,16 @@ dialog.confirm{max-width:440px}
   function P(fb, parts) { return fb.fs.doc.apply(null, [fb.db].concat(parts)); }
   function mDoc(fb, mid) { return P(fb, ['matchups', mid]); }
   function sDoc(fb, mid, i) { return P(fb, ['matchups', mid, 'sides', String(i)]); }
+  // The week's scores as the page uses them: { asOf, by, mid, games, stats }. A document written by a
+  // page from before 20 Dec 2026 carries games and stats as fields and is passed on as it is; one whose
+  // text cannot be read is passed on without them, and the page leaves its own scores alone.
+  function unpackFeed(d) {
+    if (!d || typeof d.pack !== 'string') return d;
+    var out = { asOf: d.asOf, by: d.by };
+    if (d.mid) out.mid = d.mid;
+    try { var p = JSON.parse(d.pack); if (p && typeof p === 'object') { out.games = p.games; out.stats = p.stats; } } catch (e) {}
+    return out;
+  }
   function wDoc(fb, season, week) { return P(fb, ['feeds', String(season) + '_' + String(week)]); }   // the week's relayed scores, for every matchup that week
   function kDoc(fb, mid) { return P(fb, ['matchups', mid, 'private', 'keys']); }
   function xDoc(fb, mid, uid) { return P(fb, ['matchups', mid, 'sessions', uid]); }   // a finalist's or the Score Relay's login
@@ -1612,7 +1622,7 @@ dialog.confirm{max-width:440px}
     /* The week's relayed scores: whatever the commissioner's browser or a Score Relay last published. */
     watchFeed: function (season, week, cb) {
       var fb = S.fb;
-      return fb.fs.onSnapshot(wDoc(fb, season, week), function (s) { cb(s.data() || null); });
+      return fb.fs.onSnapshot(wDoc(fb, season, week), function (s) { cb(unpackFeed(s.data() || null)); });
     },
     /* The commissioner's new order for some matchups: [{ mid, order }]. */
     setOrder: function (list) {
@@ -1642,9 +1652,13 @@ dialog.confirm{max-width:440px}
     /* The relayed scoreboard. One document, overwritten. */
     /* Publish the week's scores for everyone. The commissioner may; so may a browser logged in
        with a Score Relay code, which names its matchup so the rules can check that login. */
+    /* The scores travel as one piece of text (pack), not as a tree of fields. Firestore indexes every
+       field of a document and refuses one with more than 40,000 index entries (invalid-argument): a
+       game is about 1,900 values, two entries each, so the week's document was refused once the
+       eleventh game had kicked off (Sunday 20 Dec 2026, when the late games started). Text is one field. */
     pushFeed: function (season, week, payload) {
       var fb = S.fb;
-      var d = { asOf: Date.now(), by: S.uid, games: payload.games || {}, stats: payload.stats || {} };
+      var d = { asOf: Date.now(), by: S.uid, pack: JSON.stringify({ games: payload.games || {}, stats: payload.stats || {} }) };
       if (S.relayMid) d.mid = S.relayMid;
       return fb.fs.setDoc(wDoc(fb, season, week), d);
     },
