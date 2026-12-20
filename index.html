@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en" data-build="551d0b95">
+<html lang="en" data-build="28397732">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0033ab">
-<title>Matchup Viewer</title>
+<title>Graco Fantasy Football</title>
+<link rel="icon" sizes="32x32" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAEUklEQVRYhcWWW0xcVRSGv3NmmFKGi7RcCjOitNKIphdaUFQs5SJpamMvSIsmjU8++SKmTYxJjUbjC6maxsTYaHzQJpW2pLVNSYRSpILSCxQr1FBoKPfLDFNmGC7DzDk+1AKHfWYG2qJ/ch7OWmuv9e+9115rSdxH2ok8DBxA5QUgiqWBHbiA6vuIxuKbABIAm8veB+mzmf+lxyQqRTQWnZPIOJWPovzyHwa/DzequlFG8R34H4IDmJGkQ0aQMoNZRkeaiI4IWZR3210PTvd0MLNtxmAJZ5Al9m9Poq7ZLuj25FjwKSpnfu0TdK9mJfBVWTuqGpBArDEYxaJ8K8cqurCPejTyx+PDqLk2zPJlBuyjHjr73Bp979AEO7MTOV0jkpsLOZAyOtKE16cKwQF2vJxAZcMgP9f2sf2lVYJ+wD6JKUQmbsWyByewN9/K6ZpeQZ65bgW/XbfN/J+vG+CV5+MFu5MXetm11fJgBFKTI2nrcuH1aS9RliVSkyO50T46I+vsc2OJW05UuDZRFUWlvtnGlk0xiyeQtXElF68OC/LCXAtna/sF+Y/n77A7R9ztXx1O1iZFEGoyLJxAQWY8NdfE4JHmezu03Z0SdF6fSkvHKBnPRAu6YxVd7CuwLoyAKUQmISaUW11jgvG+AmvArL7S6iDt6WgMsrauTUz56BoYJzU5MjiB1/OslFeLibc2KYL27jGmvYpfAgAnqnp4a8cTrLaYNd+d/nGK8q1I82qupg7ErVjG+KQX17hXcJyTHss35bcDBgdwOD3UNdtZbTELuvpmG2GhRtwTs/41BHZmJ/LdmU5hYW5GHNVXhwIGXp8SRYhx9kAdLv0y/GRCGC23nfoE5t/dfXh9CvL8s5uHiiNZJMYuD2gD8PHRVlqOts78a3Kg/GIvr21JEBbVNtrISY8N6jwYeoYmKP2hTSPTEBgamSI8zDjz3Oai6vIQuRlxD0Xg4Jd/au5fIABQVtlDYZ5YUNq7x0hONGvueS6KP2hgz8HfmfT4dPV1zXZ+quwW5II3z7RCz+AEKUnhgnFZZTe7cxJ1A1xqsvHcs9G6FU9RVEoOX9dtzbrbqWwYJCddPG7XuBdVhZjHxA632mLm3TdTdMl9f7aTK60OXZ3fXlDbOKybeKeqe9mZLZ7C4ZINurt3jXs59HWLvzD+Cfzd6SIlKQKjQfv8FEWl5fYo656aHaRyM+LYtVX/aj759ib9tsnFE+DfsqrX4f64MULWxnst1iBLfPHeBt31HT1jHDl+K1AIAo5kDqcHWZZYGWUSpqJzl/rZ9uIq1ljNrE/RHytLPm9myhO4dwSdCU9W9fDO3jW6Q+mWtBje3p2su66yYVB3bpgPic0nhgH/I8vSjuUjRlSpAkndH8jK4fTgcIqD6SNAvYzR+yngXoDxo4aKIpfKXC5uQ5XeAPy/laUIjnqApsLa2Ue+6XgqGD5EIg94+NanjxGgHkUupamwFuAf1aKBtDnCVrAAAAAASUVORK5CYII=">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzQwIDEzNDAiPjxyZWN0IHdpZHRoPSIxMzQwIiBoZWlnaHQ9IjEzNDAiIHJ4PSIyMTQiIGZpbGw9IiMwMDMzYWIiLz48cGF0aCBmaWxsPSIjZmZmIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMzAgMjA0LjA2KSIgZD0iTTYyNy45NSw0NTguNnYxNDRoODcuMjdsLTE3Ny4zNCwzMDcuMjYtMjU2LjIzLTQ0My45Mkw1MzguMTMsMjEuNThsMjMxLjc3LDM3MC45OGgyODIuMDFMODA2LjQ3LDBIMjY4Ljk0TDAsNDY1Ljk0bDI2OC45NCw0NjUuOTRoNTM3LjdsMjczLjM2LTQ3My4yOGgtNDUyLjA1Wk03OTguMzQsMTQuNjhsMjI3LjA5LDM2My4yMWgtMjQ3LjM5TDU1MS4xMiwxNC42OGgyNDcuMjJaTTI3Ny40MSw5MTcuMkwxNi45NCw0NjUuOTQsMjc3LjQxLDE0LjY4aDI0Ny43NmwtMjYwLjQ3LDQ1MS4yNiwyNjAuNDcsNDUxLjI2aC0yNDcuNzZaIi8+PC9zdmc+">
 <style>
 @font-face{font-family:'GracoCond';src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{--blue:#0033ab;--lblue:#00a7d0;--green:#76bd23;--k50:#7f7f7f;--k30:#bfbfbf;--afc:#00a7d0;--nfc:#0033ab;--amber:#b07c00}
@@ -3616,7 +3618,7 @@ dialog.confirm{max-width:440px}
   }
   function applyMode() {
     benchDefault();
-    document.title = 'Matchup Viewer';
+    document.title = 'Graco Fantasy Football';
   }
   // ------------------------------------------------------------ Access Codes
   function whenText(ms) { try { return new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
