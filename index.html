@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="704927a0">
+<html lang="en" data-build="4c342c38">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -172,8 +172,7 @@ textarea{width:100%;border:1px solid #cdd5df;padding:7px 9px;font-size:13px}
 .fld{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;margin-bottom:5px}
 .fld span{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--k50)}
 .fld--3{grid-template-columns:62px 1fr 74px}
-/* a bench spot's position: a dropdown where a starter's position is written */
-.fld select.bnpos{padding:6px 0 6px 5px;font-size:12px;font-weight:800;letter-spacing:.03em;color:#56606b}
+/* a bench spot's position is plain text, like a starter's; nothing to style apart */
 /* why a name was not taken, under its row */
 .fldnote{margin:-1px 0 7px 70px;font-size:12px;font-weight:700;color:#8a6100;background:#FFF6E5;border-left:3px solid #B07C00;padding:5px 9px}
 .fld input,.fld select{border:1px solid #cdd5df;padding:6px 8px;font-size:13.5px;min-width:0;width:100%}
@@ -1307,6 +1306,27 @@ dialog.confirm{max-width:440px}
     return (ev.total - paNow) + share * score('DEF', rest, rules).total + paLater;
   }
 
+  // ---- which NFL week it is -------------------------------------------------
+  // The league's week runs Tuesday to Monday. Week 1 is the week of the season's first game, and that
+  // week's Tuesday is the day after Labor Day (the first Monday of September): 8 Sep 2026, 2 Sep 2025.
+  // The changeover is 09:00 UTC on Tuesday (4 am Eastern, 5 am while daylight time lasts) rather than
+  // midnight, so a Monday night game that runs late is still in its own week, and every browser changes
+  // over at the same moment whatever its own clock's zone.
+  var WEEK_MS = 7 * 86400000;
+  function weekOneStart(year) {
+    var first = new Date(Date.UTC(year, 8, 1)).getUTCDay();     // the weekday 1 September falls on, 0 = Sunday
+    var laborDay = 1 + ((8 - first) % 7);
+    return Date.UTC(year, 8, laborDay + 1, 9);
+  }
+  /** The season and week a moment falls in. Weeks are not capped: after week 18 they go on counting
+      through the playoffs and the off-season (so nothing made for a regular week matches by accident),
+      until the next season's week 1 begins. */
+  function nflWeekAt(ms) {
+    var t = Number(ms), year = new Date(t).getUTCFullYear();
+    if (t < weekOneStart(year)) year--;
+    return { season: year, week: Math.floor((t - weekOneStart(year)) / WEEK_MS) + 1 };
+  }
+
   root.TEAMS = TEAMS;
   root.teamAbbr = teamAbbr;
   root.teamInfo = teamInfo;
@@ -1345,6 +1365,7 @@ dialog.confirm{max-width:440px}
   root.shareRemaining = shareRemaining;
   root.projectedFinal = projectedFinal;
   root.defenseTeam = defenseTeam;
+  root.nflWeekAt = nflWeekAt;
 })(typeof module !== 'undefined' && module.exports ? module.exports : (window.FFCore = {}));
 
 </script>
@@ -2820,8 +2841,15 @@ dialog.confirm{max-width:440px}
       });
       var wasKey = LIST.at >= 0 && LIST.weeks[LIST.at] ? LIST.weeks[LIST.at].season + '/' + LIST.weeks[LIST.at].week : '';
       LIST.weeks = weeks;
-      LIST.at = weeks.length ? Math.max(0, weeks.findIndex(function (w) { return w.season + '/' + w.week === wasKey; })) : -1;
-      if (LIST.at < 0 && weeks.length) LIST.at = 0;
+      // Which week to show. A list already on screen stays on the week it is showing. One being opened goes to
+      // the week being played (Tuesday to Monday, C.nflWeekAt) if a matchup has been made for it, and
+      // otherwise to the latest week that has one, which is first in the list.
+      var at = wasKey ? weeks.findIndex(function (w) { return w.season + '/' + w.week === wasKey; }) : -1;
+      if (at < 0) {
+        var now = C.nflWeekAt(Date.now());
+        at = weeks.findIndex(function (w) { return Number(w.season) === now.season && Number(w.week) === now.week; });
+      }
+      LIST.at = weeks.length ? Math.max(0, at) : -1;
     }, function (e) { FRONT.rows = []; FRONT.err = (e && e.message) ? e.message : String(e); LIST.weeks = []; LIST.at = -1; }).then(function () {
       ensureListWeek(); update();
     });
@@ -3189,6 +3217,7 @@ dialog.confirm{max-width:440px}
       if (f === 'stitle') return setVal(el, (state.titles || [])[si] || '');
       if (!el.hasAttribute('data-n')) return;
       var slot = slotOf(si, Number(el.getAttribute('data-n')));
+      if (el.hasAttribute('data-bnpos')) { var bp = slot.pos || 'BN'; if (el.textContent !== bp) el.textContent = bp; return; }
       if (f === 'team') setVal(el, slot.team);
       else if (f === 'pos') setVal(el, slot.pos);
       else if (f === 'name') setVal(el, C.kindOf(slot.pos) === 'DEF'
@@ -3507,8 +3536,8 @@ dialog.confirm{max-width:440px}
   }
   function openAc(t) {
     var slot = slotOf(Number(t.getAttribute('data-s')), Number(t.getAttribute('data-n')));
-    var isDef = C.kindOf(slot.pos) === 'DEF';
-    if (!PLAYERS.length && !isDef) return;
+    var isDef = C.kindOf(slot.pos) === 'DEF' && !slot.bench;
+    if (!PLAYERS.length && !isDef && !slot.bench) return;
     clearTimeout(ac.closing);
     var q = t.value.trim();
     if (!q) { closeAc(); return; }
@@ -3516,14 +3545,14 @@ dialog.confirm{max-width:440px}
     var host = t.closest('dialog') || t.closest('.modal') || document.body;
     if (acEl().parentNode !== host) host.appendChild(ac.el);
     if (isDef) ac.items = C.suggestTeams(q, 8);
-    else {
-      ac.items = C.suggestPlayers(PLAYERS, q, C.allowedPositions(slot.pos), 8);
-      if (slot.bench && !slot.pos) { // an unset bench spot can also hold a defense
-        var teams = C.suggestTeams(q, 3), cut = ac.items.findIndex(function (x) { return !x.inPos; });
-        ac.items = cut < 0 ? ac.items.concat(teams) : ac.items.slice(0, cut).concat(teams, ac.items.slice(cut));
-      }
+    else if (slot.bench) {
+      // A bench spot takes anyone: the search does not care who is in it now, or at what position. Eight
+      // rows in all, the defenses last, so that a defense is never below the fold.
+      var teams = C.suggestTeams(q, 3);
+      ac.items = C.suggestPlayers(PLAYERS, q, C.allowedPositions(''), 8 - teams.length).concat(teams);
     }
-    ac.none = isDef ? 'No NFL team matches.' : 'No listed player matches. You can still type the name in full.';
+    else ac.items = C.suggestPlayers(PLAYERS, q, C.allowedPositions(slot.pos), 8);
+    ac.none = isDef ? 'No NFL team matches.' : slot.bench ? 'No listed player or NFL team matches. You can still type the name in full.' : 'No listed player matches. You can still type the name in full.';
     if (!ac.items.length && q.length < 3) { closeAc(); return; }
     drawAc();
   }
@@ -3538,6 +3567,7 @@ dialog.confirm{max-width:440px}
     var teamChanged = false;
     if (p.pos === 'DEF') {
       if (ref.team !== p.team) { resetTyped(ref); teamChanged = true; }
+      else if (slot.bench && ref.pos !== 'DEF') resetTyped(ref);       // a player of that team was here: his typed-in numbers are not the defense's
       ref.team = p.team; ref.name = '';
       if (slot.bench) ref.pos = 'DEF';
     } else {
@@ -3548,7 +3578,7 @@ dialog.confirm{max-width:440px}
       // The list is for another season, so its team may not be his team then. Still, he must not
       // keep the last man's: look for him in the games already loaded, and otherwise leave it open.
       else if (!listApplies() && wasName !== p.name && rebindTeam(ref, slot, wasName)) teamChanged = true;
-      if (slot.bench && (!ref.pos || C.allowedPositions(ref.pos).indexOf(p.pos) < 0)) ref.pos = p.pos;
+      if (slot.bench) ref.pos = p.pos;
     }
     t.value = p.name; closeAc(); save(); update();
     if (teamChanged) refresh(false);
@@ -3587,33 +3617,52 @@ dialog.confirm{max-width:440px}
       save(); update(); return;
     }
     var filledTeam = false;
+    // What is typed into a bench spot is looked at afresh every time: a listed player, or else a team (which
+    // makes the spot a defense), or else a name nobody knows. A bench defense is a defense only while the
+    // text still names a team, so a player can be typed straight over it.
+    var benchTeam = slot.bench && f === 'name' ? C.defenseTeam(t.value.trim()) : '';
+    if (benchTeam && C.checkPlayer(PLAYERS, t.value.trim(), C.allowedPositions(''), '').known) benchTeam = '';   // a player by that very name comes first
+    if (slot.bench && f === 'name' && C.kindOf(slot.pos) === 'DEF' && t.value.trim() && !benchTeam) {
+      resetTyped(ref); ref.pos = ''; ref.team = ''; ref.name = ''; slot = slotOf(s, n);     // no longer a defense: carry on below as a name
+    }
     if (f === 'name' && C.kindOf(slot.pos) === 'DEF') {
       // Defense box: any way of naming the team works ("Broncos", "Denver", "DEN").
       var txt = t.value.trim(), ab = C.defenseTeam(txt);
-      if (!txt) { if (ref.team) resetTyped(ref); ref.team = ''; ref.name = ''; }
+      if (!txt) { if (ref.team) resetTyped(ref); ref.team = ''; ref.name = ''; if (slot.bench) ref.pos = ''; }      // an emptied bench spot is BN again
       else if (ab) { if (ab !== ref.team) { resetTyped(ref); filledTeam = true; } ref.team = ab; ref.name = ''; }
       else ref.name = txt; // not a team: keep what was typed and flag it
     } else if (f === 'name') {
       var nm = t.value.trim(), oldName = ref.name, renamed = nm !== ref.name;
       if (renamed) resetTyped(ref); ref.name = nm;
-      // An unset bench spot holding a team name becomes a defense.
-      if (slot.bench && !ref.pos && nm && C.defenseTeam(nm) && !(listApplies() && C.checkPlayer(PLAYERS, nm, C.allowedPositions(''), '').known)) {
-        ref.pos = 'DEF'; ref.team = C.defenseTeam(nm); ref.name = ''; filledTeam = true; nm = '';
+      // A bench spot holding a team name becomes a defense, whoever was in it.
+      if (slot.bench && nm && benchTeam) {
+        ref.pos = 'DEF'; ref.team = benchTeam; ref.name = ''; filledTeam = true; nm = '';
+      }
+      // A bench spot's position is its player's. Emptied, it is BN again (the team goes with it, below);
+      // a new name starts as BN and takes the position the player list gives him, if it knows him. The
+      // list is asked even when it is another season's: a man's position rarely changes, unlike his team.
+      if (slot.bench && ref.pos !== 'DEF' && (renamed || !nm)) {
+        var listed = nm ? C.checkPlayer(PLAYERS, nm, C.allowedPositions(''), '').exact : [];
+        var poses = listed.map(function (p) { return p.pos; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+        ref.pos = poses.length === 1 ? poses[0] : '';
       }
       // A name that matches exactly one listed player brings his team (and bench position) with it.
       if (nm && listApplies()) {
         // A bench spot takes its position from whoever is in it, so a new name is looked up at any position.
-        var hit = C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.bench && renamed ? '' : slot.pos), '').exact;
+        var hit = C.checkPlayer(PLAYERS, nm, C.allowedPositions(slot.bench ? '' : slot.pos), '').exact;
         if (hit.length === 1) {
           if (C.norm(hit[0].name) === C.norm(nm)) ref.name = hit[0].name; // tidy capitals and punctuation
-          if (slot.bench && (renamed || !ref.pos)) ref.pos = hit[0].pos;
+          if (slot.bench) ref.pos = hit[0].pos;
         }
       }
       // Whose team is it now? Typing over a player used to leave the last man's team in place,
       // so the newcomer was looked for in the wrong box score and scored nothing.
       if (ref.pos !== 'DEF' && (renamed || (nm && !ref.team)) && rebindTeam(ref, slotOf(s, n), oldName)) filledTeam = true;
     }
-    else if (f === 'team') { if (t.value !== ref.team) resetTyped(ref); ref.team = t.value; if (C.kindOf(slot.pos) === 'DEF') ref.name = ''; }
+    else if (f === 'team') {
+      if (t.value !== ref.team) resetTyped(ref); ref.team = t.value;
+      if (C.kindOf(slot.pos) === 'DEF') { ref.name = ''; if (slot.bench && !t.value) ref.pos = ''; }      // a bench defense with no team is an empty spot: BN
+    }
     else if (f === 'pos') { if (t.value !== ref.pos) resetTyped(ref); ref.pos = t.value; if (t.value === 'DEF') ref.name = ''; }
     else return;
     // One man, one spot. An edit that would put him on this roster twice is undone and the row says why.
@@ -3629,6 +3678,7 @@ dialog.confirm{max-width:440px}
         el.value = ff === 'team' ? back.team : ff === 'pos' ? (back.pos || '') :
           (C.kindOf(back.pos) === 'DEF' ? (back.name || (C.teamInfo(back.team) || {}).name || '') : back.name);
       });
+      var bpEl = row && row.querySelector('[data-bnpos]'); if (bpEl) bpEl.textContent = back.pos || 'BN';
       closeAc();
       rowNote(t, who + ': Already on Roster (' + twice.at + ')');
       return;
@@ -3848,9 +3898,9 @@ dialog.confirm{max-width:440px}
       return '<option' + (t.abbr === slot.team ? ' selected' : '') + '>' + t.abbr + '</option>';
     }).join('');
     var bench = n >= STARTERS.length;
-    // A bench spot's position sits where a starter's is written, as a dropdown; unset, it reads BN.
-    var first = bench ? '<select class="bnpos" aria-label="Position, ' + h(label) + '" data-s="' + s + '" data-n="' + n + '" data-f="pos">' +
-      BENCH_POS.map(function (x) { return '<option value="' + x + '"' + (x === slot.pos ? ' selected' : '') + '>' + (x || 'BN') + '</option>'; }).join('') + '</select>'
+    // A bench spot's position is written where a starter's is. Nobody chooses it: it is the position of
+    // whoever is in the spot, and BN while the spot is empty (or holds a name the player list does not know).
+    var first = bench ? '<span class="bnpos" data-bnpos data-s="' + s + '" data-n="' + n + '">' + h(slot.pos || 'BN') + '</span>'
       : '<span>' + h(label) + '</span>';
     return '<label class="fld fld--3">' + first +
       '<input class="name" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" ' +
